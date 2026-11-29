@@ -149,8 +149,9 @@ function Editor({ slug, initial }: { slug: string; initial: PageDoc }) {
   );
 }
 
-function strip(d: PageDoc): Editable {
-  const { updatedAt: _a, updatedBy: _b, ...rest } = d;
+/** Only the page's own fields: the document comes with an extra `id`, which the rules refuse. */
+function strip(d: PageDoc & { id?: string }): Editable {
+  const { updatedAt: _a, updatedBy: _b, id: _id, ...rest } = d;
   return rest;
 }
 

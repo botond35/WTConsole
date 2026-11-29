@@ -137,8 +137,9 @@ textarea {
     @apply border-red-500;
   }
 
+  /* a separate item (a booking, a colleague): thin border, modest corners, no shadow */
   .card {
-    @apply min-w-0 rounded-[20px] border border-line bg-surface shadow-(--shadow-card);
+    @apply min-w-0 rounded-2xl border border-line bg-surface;
   }
   .public .card {
     @apply shadow-none;

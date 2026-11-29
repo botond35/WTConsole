@@ -12,7 +12,7 @@ import { useCollection, useDocument } from "../../lib/firestore.ts";
 import { initials, useFmt } from "../../lib/format.ts";
 import { awayOn, useLeaveRequests, worksOn } from "../../lib/leave.ts";
 import { useBookings, useReceiptsSince, useServices } from "../../lib/queries.ts";
-import { Button, Card, EmptyState, PageHeader, Spinner } from "../../ui/index.tsx";
+import { Button, Card, EmptyState, PageHeader, Spinner, Stats } from "../../ui/index.tsx";
 
 const monthKey = (d: string) => d.slice(0, 7);
 
@@ -77,25 +77,13 @@ export function Dashboard() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-[18px] lg:grid-cols-4">
-        {kpis.map((k) => (
-          <Link key={k.label} to={k.to} className="card group p-5 transition-shadow hover:shadow-(--shadow-lift)">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm text-muted">{k.label}</p>
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-subtle">
-                <k.icon className="size-[18px]" aria-hidden />
-              </span>
-            </div>
-            <p className="mt-2 truncate text-[1.75rem] font-semibold tabular-nums tracking-tight">{k.value}</p>
-          </Link>
-        ))}
-      </div>
+      <Stats items={kpis.map((k) => ({ label: k.label, value: k.value, to: k.to, icon: <k.icon className="size-4" aria-hidden /> }))} />
 
       {bookings.loading ? (
         <Spinner />
       ) : (
-        <div className="mt-[18px] grid gap-[18px] lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="min-w-0 space-y-[18px]">
+        <div className="mt-8 grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-8">
             <Card
               title={t("dashboard.todayTitle")}
               action={
@@ -134,7 +122,7 @@ export function Dashboard() {
             </section>
           </div>
 
-          <div className="min-w-0 space-y-[18px]">
+          <div className="min-w-0 space-y-8">
             {business.slug && canView(perms, "page") && (
               <Card title={t("dashboard.shareTitle")}>
                 {page.data && !page.data.published ? (

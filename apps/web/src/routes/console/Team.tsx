@@ -4,7 +4,7 @@
  * (roles) the owner hands out area by area.
  */
 import { collection, query, where } from "firebase/firestore";
-import { CalendarClock, Copy, KeyRound, Link2, Mail, Plus, Search, Share2, ShieldCheck, Trash2, UserPlus, UserRound } from "lucide-react";
+import { CalendarClock, Copy, Link2, Mail, Pencil, Plus, Search, Share2, ShieldCheck, Trash2, UserPlus, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -117,7 +117,7 @@ export function Team() {
       {canManage && openInvites.length > 0 && (
         <section className="mt-12">
           <h2 className="mb-4 text-xl font-semibold tracking-tight">{t("team.pendingInvites")}</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="divide-y divide-line border-y border-line">
             {openInvites.map((i) => (
               <InviteRow key={i.id} invite={i} roleLabel={roleName(i.roleId)} />
             ))}
@@ -136,14 +136,13 @@ export function Team() {
             )}
           </div>
           <p className="mb-4 text-sm text-muted">{t("team.rolesHint")}</p>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(["admin", "staff"] as const).map((r) => (
-              <RoleCard key={r} name={roleName(r)} perms={BUILT_IN_ROLES[r]} builtIn />
-            ))}
-            {roles.data.map((r) => (
-              <RoleCard key={r.id} name={r.name} perms={completePermissions(r.permissions)} onEdit={isOwner ? () => setRoleEdit(r) : undefined} />
-            ))}
-          </div>
+          <RolesTable
+            roles={[
+              { id: "admin", name: roleName("admin"), perms: BUILT_IN_ROLES.admin, builtIn: true },
+              { id: "staff", name: roleName("staff"), perms: BUILT_IN_ROLES.staff, builtIn: true },
+              ...roles.data.map((r) => ({ id: r.id, name: r.name, perms: completePermissions(r.permissions), onEdit: isOwner ? () => setRoleEdit(r) : undefined })),
+            ]}
+          />
         </section>
       )}
 
@@ -196,9 +195,9 @@ function MemberCard({
   const { t } = useTranslation();
   const sched = scheduleSummary(m.schedule, (d) => t(`weekdaysShort.${d}`));
   return (
-    <article className={cx("card flex flex-col p-[22px] transition-shadow hover:shadow-(--shadow-lift)", m.status === "suspended" && "opacity-60")}>
+    <article className={cx("card flex flex-col p-5 transition-colors hover:border-fg/25", m.status === "suspended" && "opacity-60")}>
       <div className="mb-3.5 flex items-center gap-3.5">
-        <span className="grid size-[52px] shrink-0 place-items-center rounded-2xl bg-fg text-[1.05rem] font-bold text-bg">{initials(m.displayName)}</span>
+        <span className="grid size-12 shrink-0 place-items-center rounded-xl text-[1rem] font-bold text-white" style={{ background: m.color }}>{initials(m.displayName)}</span>
         <div className="min-w-0">
           <h3 className="truncate text-[1.1rem] font-semibold tracking-tight">
             <Link to={isMe ? "/console/profile" : `/console/team/${m.id}`} className="hover:underline">
@@ -460,7 +459,7 @@ function InviteRow({ invite, roleLabel }: { invite: WithId<InvitationDoc>; roleL
   const [show, setShow] = useState(false);
   const expires = invite.expiresAt.toDate();
   return (
-    <div className="card p-4">
+    <div className="py-3.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-medium">{invite.email || t("team.anyone")}</p>
@@ -499,28 +498,49 @@ function levelTone(l: Level) {
   return l === "edit" ? "green" : l === "none" ? "gray" : "blue";
 }
 
-function RoleCard({ name, perms, builtIn, onEdit }: { name: string; perms: Permissions; builtIn?: boolean; onEdit?: () => void }) {
+/** All responsibilities side by side: areas down, responsibilities across. */
+function RolesTable({ roles }: { roles: { id: string; name: string; perms: Permissions; builtIn?: boolean; onEdit?: () => void }[] }) {
   const { t } = useTranslation();
   return (
-    <div className="card flex flex-col p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <KeyRound className="size-4 text-muted" aria-hidden />
-        <h3 className="flex-1 truncate font-semibold">{name}</h3>
-        {builtIn && <Badge>{t("team.builtIn")}</Badge>}
-      </div>
-      <ul className="grid gap-1.5 text-sm">
-        {AREAS.map((a) => (
-          <li key={a.section} className="flex items-center justify-between gap-2">
-            <span className="text-muted">{t(`team.areas.${a.section}`)}</span>
-            <Badge tone={levelTone(perms[a.section])}>{t(`team.levels.${perms[a.section]}`)}</Badge>
-          </li>
-        ))}
-      </ul>
-      {onEdit && (
-        <Button size="sm" variant="secondary" className="mt-4 self-start" onClick={onEdit}>
-          {t("common.edit")}
-        </Button>
-      )}
+    <div className="-mx-1 overflow-x-auto px-1">
+      <table className="w-full min-w-[520px] text-sm">
+        <thead>
+          <tr className="border-b border-line text-left">
+            <th className="py-2.5 pr-4 font-medium text-muted">{t("team.area")}</th>
+            {roles.map((r) => (
+              <th key={r.id} className="px-3 py-2.5 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  {r.name}
+                  {r.builtIn && <span className="text-xs font-normal text-muted">({t("team.builtIn")})</span>}
+                  {r.onEdit && (
+                    <button
+                      type="button"
+                      onClick={r.onEdit}
+                      aria-label={`${t("common.edit")}: ${r.name}`}
+                      title={t("common.edit")}
+                      className="grid size-7 place-items-center rounded-full text-muted hover:bg-subtle hover:text-fg"
+                    >
+                      <Pencil className="size-3.5" aria-hidden />
+                    </button>
+                  )}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {AREAS.map((a) => (
+            <tr key={a.section}>
+              <td className="py-2.5 pr-4 text-muted">{t(`team.areas.${a.section}`)}</td>
+              {roles.map((r) => (
+                <td key={r.id} className="px-3 py-2.5">
+                  <Badge tone={levelTone(r.perms[a.section])}>{t(`team.levels.${a.section === "bookings" && r.perms[a.section] === "own" ? "ownBookings" : r.perms[a.section]}`)}</Badge>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

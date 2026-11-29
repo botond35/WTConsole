@@ -12,7 +12,27 @@ const AuthContext = createContext<AuthState>({ user: undefined, signOut: async (
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, async (u) => {
+        if (u) {
+          // A saved login whose account no longer exists (deleted, or local
+          // emulator data was reset) can't refresh its token: Firestore then
+          // retries forever with 400 errors. Sign it out instead.
+          try {
+            await u.getIdToken();
+          } catch (e) {
+            const code = (e as { code?: string }).code ?? "";
+            if (["auth/invalid-refresh-token", "auth/user-token-expired", "auth/user-not-found", "auth/user-disabled", "auth/invalid-user-token"].includes(code)) {
+              await fbSignOut(auth);
+              return; // onAuthStateChanged fires again with null
+            }
+          }
+        }
+        setUser(u);
+      }),
+    [],
+  );
   return <AuthContext.Provider value={{ user, signOut: () => fbSignOut(auth) }}>{children}</AuthContext.Provider>;
 }
 

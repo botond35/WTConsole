@@ -124,13 +124,13 @@ export function Calendar() {
   return (
     <>
       <h1 className="sr-only">{t("calendar.title")}</h1>
-      <section className="grid items-start gap-6 rounded-[28px] bg-subtle p-4 sm:p-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+      <section className="grid items-start gap-8 lg:grid-cols-[264px_minmax(0,1fr)]">
         {/* ── left panels ─────────────────────────────────────────── */}
-        <aside className="grid gap-[18px] sm:grid-cols-2 lg:grid-cols-1">
+        <aside className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-1">
           <MiniMonth month={month} setMonth={setMonth} sel={sel} setSel={setSel} today={today} dots={live} colorOf={colorOf} />
 
-          <div className="rounded-3xl bg-surface p-[22px]">
-            <h3 className="flex items-center gap-2 text-[1.1rem] font-semibold">
+          <div className="border-t border-line pt-5">
+            <h3 className="flex items-center gap-2 text-[1.05rem] font-semibold">
               <Tags className="size-5 text-muted" aria-hidden />
               {t("calendar.services")}
             </h3>
@@ -165,8 +165,8 @@ export function Calendar() {
             </ul>
           </div>
 
-          <div className="rounded-3xl bg-surface p-[22px] sm:col-span-2 lg:col-span-1">
-            <h3 className="flex items-center gap-2 text-[1.1rem] font-semibold">
+          <div className="border-t border-line pt-5 sm:col-span-2 lg:col-span-1">
+            <h3 className="flex items-center gap-2 text-[1.05rem] font-semibold">
               <Timer className="size-5 text-muted" aria-hidden />
               {t("calendar.schedules")}
             </h3>
@@ -209,7 +209,7 @@ export function Calendar() {
               <ChevronRight className="size-6" aria-hidden />
             </IconBtn>
             <h2 className="mx-1 text-[clamp(1.3rem,2.6vw,1.9rem)] font-semibold capitalize tracking-tight">{weekLabel}</h2>
-            <span className="rounded-full bg-surface px-5 py-2 text-[0.95rem] font-semibold">{t("calendar.week", { n: isoWeek(weekStart) })}</span>
+            <span className="rounded-full bg-subtle px-4 py-1.5 text-sm font-semibold">{t("calendar.week", { n: isoWeek(weekStart) })}</span>
             {canView(perms, "schedule") && (
               <div className="ml-1">
                 <Segmented
@@ -238,7 +238,7 @@ export function Calendar() {
           {view === "staff" ? (
             <Staffing days={days} today={today} members={members.data} leave={leave.data} />
           ) : (
-          <div className="overflow-hidden rounded-3xl bg-surface">
+          <div className="overflow-hidden rounded-2xl border border-line bg-surface">
             <div ref={scroller} className="max-h-[640px] overflow-auto">
               <div className="min-w-[760px]">
                 <div className="sticky top-0 z-10 grid grid-cols-[56px_repeat(7,minmax(0,1fr))] border-b border-line bg-surface">
@@ -306,7 +306,7 @@ export function Calendar() {
 
 function IconBtn({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="grid size-[34px] place-items-center rounded-full hover:bg-surface">
+    <button type="button" aria-label={label} onClick={onClick} className="grid size-[34px] place-items-center rounded-full hover:bg-subtle">
       {children}
     </button>
   );
@@ -486,9 +486,9 @@ function MiniMonth({
   const title = new Intl.DateTimeFormat(fmt.locale, { month: "long", year: "numeric" }).format(new Date(Date.UTC(yy, mm - 1, 15)));
 
   return (
-    <div className="rounded-3xl bg-surface p-[22px]">
+    <div>
       <div className="mb-3 flex items-center justify-between">
-        <h3 className="text-[1.1rem] font-semibold capitalize">{title}</h3>
+        <h3 className="text-[1.05rem] font-semibold capitalize">{title}</h3>
         <div className="flex">
           <IconBtn label={t("calendar.prevMonth")} onClick={() => shift(-1)}>
             <ChevronLeft className="size-5" aria-hidden />
@@ -558,11 +558,11 @@ function Staffing({ days, today, members, leave }: { days: string[]; today: stri
   const pct = (min: number) => ((min - from * 60) / ((to - from) * 60)) * 100;
 
   if (!active.some((m) => WEEKDAYS.some((d) => (m.schedule?.[d] ?? []).length))) {
-    return <div className="rounded-3xl bg-surface p-8 text-center text-sm text-muted">{t("calendar.noSchedules")}</div>;
+    return <div className="rounded-2xl border border-line p-8 text-center text-sm text-muted">{t("calendar.noSchedules")}</div>;
   }
 
   return (
-    <div className="overflow-x-auto rounded-3xl bg-surface p-4 sm:p-5">
+    <div className="overflow-x-auto rounded-2xl border border-line px-4 py-3 sm:px-5">
       <div className="min-w-[680px]">
         {/* hour axis */}
         <div className="mb-2 grid grid-cols-[132px_1fr] gap-4">
@@ -576,7 +576,7 @@ function Staffing({ days, today, members, leave }: { days: string[]; today: stri
           </div>
         </div>
 
-        <ol className="space-y-2.5">
+        <ol className="divide-y divide-line">
           {days.map((d) => {
             const wd = weekdayOf(d);
             const away = awayOn(leave, d);
@@ -588,10 +588,11 @@ function Staffing({ days, today, members, leave }: { days: string[]; today: stri
             const perHour = hours.map((h) => new Set(shifts.filter((x) => x.s < (h + 1) * 60 && x.e > h * 60).map((x) => x.m.id)).size);
             const peak = Math.max(0, ...perHour);
             return (
-              <li key={d} className={cx("grid grid-cols-[132px_1fr] gap-4 rounded-2xl p-3", d === today ? "bg-subtle" : "border border-line")}>
+              <li key={d} className="grid grid-cols-[132px_1fr] gap-4 py-3.5">
                 <div>
                   <p className="text-sm font-semibold">
                     {t(`weekdays.${wd}`)} <span className="font-normal text-muted">{Number(d.slice(8))}.</span>
+                    {d === today && <span className="ml-1.5 rounded-full bg-fg px-1.5 py-px text-[0.65rem] font-semibold text-bg">{t("calendar.today")}</span>}
                   </p>
                   <p className={cx("mt-1 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", people === 0 ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-fg text-bg")}>
                     {t("calendar.peopleCount", { count: people })}

@@ -26,7 +26,7 @@ import { db } from "../../firebase.ts";
 import { useCollection, type WithId } from "../../lib/firestore.ts";
 import { initials, useFmt } from "../../lib/format.ts";
 import { awayOn, coverage, useLeavePolicy, useLeaveRequests, usedThisYear, type LeaveRequest } from "../../lib/leave.ts";
-import { Badge, Button, Card, EmptyState, PageHeader, Segmented, SelectField, Spinner, TextField, cx } from "../../ui/index.tsx";
+import { Badge, Button, Card, EmptyState, PageHeader, Segmented, SelectField, Spinner, Stats, TextField, cx } from "../../ui/index.tsx";
 
 type Member = WithId<MemberDoc>;
 
@@ -87,20 +87,7 @@ export function Leave() {
         }
       />
 
-      <div className="grid grid-cols-2 gap-[18px] lg:grid-cols-4">
-        {kpis.map((k) => (
-          <div key={k.label} className="card p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-sm text-muted">{k.label}</p>
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-subtle">
-                <k.icon className="size-[18px]" aria-hidden />
-              </span>
-            </div>
-            <p className="mt-2 text-[1.75rem] font-semibold tabular-nums tracking-tight">{k.value}</p>
-            {k.sub && <p className="truncate text-xs text-muted">{k.sub}</p>}
-          </div>
-        ))}
-      </div>
+      <Stats items={kpis.map((k) => ({ label: k.label, value: k.value, sub: k.sub, icon: <k.icon className="size-4" aria-hidden /> }))} />
 
       <section className="mt-8">
         <h2 className="mb-3 text-[1.05rem] font-semibold tracking-tight">{t("leave.toDecide")}</h2>
@@ -115,13 +102,13 @@ export function Leave() {
         )}
       </section>
 
-      <section className="mt-8">
+      <section className="mt-10">
         <Card title={t("leave.timeline")}>
           <Timeline members={active} requests={requests.data} today={today} />
         </Card>
       </section>
 
-      <div className="mt-[18px] grid gap-[18px] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="mt-10 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card title={t("leave.summary", { year })}>
           <div className="-mx-1 overflow-x-auto">
             <table className="w-full min-w-[480px] text-sm">

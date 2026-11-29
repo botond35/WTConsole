@@ -1,7 +1,7 @@
 import { assertFails, assertSucceeds, type RulesTestEnvironment } from "@firebase/rules-unit-testing";
 import { collection, deleteDoc, doc, getDoc, getDocs, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { changeSlug, checkSlug, issueReceipt } from "@wt/data";
+import { changeSlug, checkSlug, issueReceipt, savePage } from "@wt/data";
 import { paths, type PageDoc, type ReceiptInput } from "@wt/shared";
 import { dbAnon, makeBusiness, setupEnv } from "./helpers.ts";
 
@@ -44,6 +44,25 @@ describe("slugs", () => {
     await assertFails(updateDoc(doc(b.db, paths.page("mine")), { businessName: "Hacked", updatedAt: serverTimestamp(), updatedBy: "bob" }));
     await assertFails(deleteDoc(doc(b.db, paths.page("mine"))));
     await assertSucceeds(updateDoc(doc(a.db, paths.page("mine")), { businessName: "Új név", updatedAt: serverTimestamp(), updatedBy: "alice" }));
+  });
+});
+
+describe("page editor", () => {
+  it("saving a page that was read back with its id works (regression: every save was refused)", async () => {
+    const a = await makeBusiness(env, "alice", { slug: "mydog" });
+    const snap = await getDoc(doc(a.db, paths.page("mydog")));
+    const asRead = { id: snap.id, ...(snap.data() as PageDoc) }; // what the app's useDocument returns
+    await assertSucceeds(savePage(a.db, "mydog", { ...asRead, businessName: "Új név", published: false }, "alice"));
+    const after = (await getDoc(doc(a.db, paths.page("mydog")))).data()!;
+    expect(after.businessName).toBe("Új név");
+    expect(after.published).toBe(false);
+    expect("id" in after).toBe(false);
+  });
+
+  it("staff without website access cannot save the page", async () => {
+    const a = await makeBusiness(env, "alice", { slug: "mydog" });
+    const page = (await getDoc(doc(a.db, paths.page("mydog")))).data() as PageDoc;
+    await assertFails(savePage(dbAnon(env), "mydog", { ...page, businessName: "hacked" }, "x"));
   });
 });
 

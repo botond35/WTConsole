@@ -438,6 +438,7 @@ const hu = {
     link: "Link",
     revoke: "Visszavonás",
     revokeConfirm: "Visszavonod a meghívót? A link ezután nem működik.",
+    area: "Terület",
     builtIn: "Alap",
     roleName: "Feladatkör neve",
     roleNamePlaceholder: "pl. Recepció",

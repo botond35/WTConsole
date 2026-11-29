@@ -266,7 +266,7 @@ export function ConsoleLayout() {
       </nav>
       {moreOpen && (
         <div className="fixed inset-0 z-20 bg-black/30 lg:hidden" onClick={() => setMoreOpen(false)}>
-          <div className="safe-bottom absolute inset-x-3 bottom-20 rounded-3xl border border-line bg-surface p-2 shadow-(--shadow-lift)" onClick={(e) => e.stopPropagation()}>
+          <div className="safe-bottom absolute inset-x-3 bottom-20 rounded-2xl border border-line bg-surface p-2 shadow-(--shadow-lift)" onClick={(e) => e.stopPropagation()}>
             {overflow.map((i) => (
               <NavLink
                 key={i.to}

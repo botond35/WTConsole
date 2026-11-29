@@ -92,8 +92,8 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
       )}
 
       {/* header */}
-      <section className="card mb-[18px] flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
-        <span className="grid size-20 shrink-0 place-items-center rounded-3xl text-2xl font-bold text-white" style={{ background: m.color }}>
+      <section className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
+        <span className="grid size-20 shrink-0 place-items-center rounded-2xl text-2xl font-bold text-white" style={{ background: m.color }}>
           {initials(m.displayName)}
         </span>
         <div className="min-w-0 flex-1">
@@ -137,7 +137,7 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
         </div>
       </section>
 
-      <div className="grid gap-[18px] lg:grid-cols-2">
+      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
         {/* schedule */}
         <Card title={t("team.schedule")}>
           <ul className="divide-y divide-line">

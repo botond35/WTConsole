@@ -439,6 +439,7 @@ const en: Dictionary = {
     link: "Link",
     revoke: "Revoke",
     revokeConfirm: "Revoke this invitation? The link will stop working.",
+    area: "Area",
     builtIn: "Built-in",
     roleName: "Name",
     roleNamePlaceholder: "e.g. Reception",

@@ -19,7 +19,7 @@ import { db } from "../../firebase.ts";
 import { useCollection, type WithId } from "../../lib/firestore.ts";
 import { useFmt } from "../../lib/format.ts";
 import { useServices } from "../../lib/queries.ts";
-import { Badge, Button, Card, EmptyState, ErrorNote, Modal, PageHeader, SelectField, Spinner, TextField, Toggle, type BadgeTone } from "../../ui/index.tsx";
+import { Badge, Button, Card, EmptyState, ErrorNote, Modal, PageHeader, SelectField, Spinner, Stats, TextField, Toggle, type BadgeTone } from "../../ui/index.tsx";
 
 type Receipt = WithId<ReceiptDoc>;
 type Method = (typeof PAYMENT_METHODS)[number];
@@ -55,15 +55,13 @@ export function Receipts() {
           )
         }
       />
-      <div className="mb-5 grid grid-cols-2 gap-3">
-        <div className="card p-4">
-          <p className="text-2xl font-semibold tabular-nums">{fmt.money(totals.unpaid)}</p>
-          <p className="text-xs text-muted">{t("receipts.unpaidTotal")}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-2xl font-semibold tabular-nums">{fmt.money(totals.paidMonth)}</p>
-          <p className="text-xs text-muted">{t("receipts.paidMonth")}</p>
-        </div>
+      <div className="mb-6">
+        <Stats
+          items={[
+            { label: t("receipts.unpaidTotal"), value: fmt.money(totals.unpaid) },
+            { label: t("receipts.paidMonth"), value: fmt.money(totals.paidMonth) },
+          ]}
+        />
       </div>
 
       {receipts.loading ? (
@@ -71,7 +69,7 @@ export function Receipts() {
       ) : receipts.data.length === 0 ? (
         <EmptyState icon={<ReceiptText className="size-8" aria-hidden />}>{t("receipts.empty")}</EmptyState>
       ) : (
-        <ul className="card divide-y divide-line">
+        <ul className="divide-y divide-line border-y border-line">
           {receipts.data.map((r) => (
             <li key={r.id}>
               <button type="button" onClick={() => setViewing(r)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle">

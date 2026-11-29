@@ -15,6 +15,7 @@ import {
   type TextareaHTMLAttributes,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
 
 export function cx(...c: (string | false | null | undefined)[]): string {
   return c.filter(Boolean).join(" ");
@@ -190,17 +191,53 @@ export function Toggle({
 
 /* ── Layout bits ────────────────────────────────────────────────────── */
 
+/**
+ * A titled section. Flat on purpose: no box, just a hairline above it, so
+ * pages don't become boxes inside boxes. Use the `.card` class only for
+ * things that really are separate items (a booking, a colleague).
+ */
 export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cx("card", className)}>
+    <section className={cx("min-w-0 border-t border-line pt-5", className)}>
       {(title || action) && (
-        <header className="flex items-center justify-between gap-3 px-5 pt-5 sm:px-6">
+        <header className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[1.05rem] font-semibold tracking-tight text-fg">{title}</h2>
           {action}
         </header>
       )}
-      <div className="p-5 sm:p-6">{children}</div>
+      {children}
     </section>
+  );
+}
+
+/** Key numbers in one row with thin dividers (no tiles). */
+export function Stats({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode; to?: string; icon?: ReactNode }[] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-y-4 border-y border-line py-5 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+      {items.map((k, i) => {
+        const body = (
+          <>
+            <dt className="flex items-center gap-1.5 text-sm text-muted">
+              {k.icon}
+              {k.label}
+            </dt>
+            <dd className="mt-1 truncate text-[1.75rem] font-semibold tabular-nums tracking-tight">{k.value}</dd>
+            {k.sub && <dd className="truncate text-xs text-muted">{k.sub}</dd>}
+          </>
+        );
+        return (
+          <div key={k.label} className={cx("min-w-0 px-5", i % 2 === 0 ? "max-lg:border-l-0 max-lg:pl-0" : "border-l border-line", i > 0 && "lg:border-l lg:border-line", i === 0 && "lg:pl-0")}>
+            {k.to ? (
+              <Link to={k.to} className="block rounded-lg hover:opacity-70">
+                {body}
+              </Link>
+            ) : (
+              body
+            )}
+          </div>
+        );
+      })}
+    </dl>
   );
 }
 
@@ -218,7 +255,7 @@ export function PageHeader({ title, subtitle, actions }: { title: ReactNode; sub
 
 export function EmptyState({ icon, children, action }: { icon?: ReactNode; children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 rounded-[20px] border border-dashed border-line px-6 py-12 text-center text-sm text-muted">
+    <div className="flex flex-col items-center justify-center gap-3 px-6 py-10 text-center text-sm text-muted">
       {icon && <div className="text-muted">{icon}</div>}
       <p className="max-w-sm">{children}</p>
       {action}

@@ -86,7 +86,7 @@ export function Clients() {
       ) : list.length === 0 ? (
         <EmptyState icon={<Users className="size-8" aria-hidden />}>{t("clients.empty")}</EmptyState>
       ) : (
-        <ul className="card divide-y divide-line">
+        <ul className="divide-y divide-line border-y border-line">
           {list.map((c) => (
             <li key={c.id}>
               <button type="button" onClick={() => setOpenId(c.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-subtle">
