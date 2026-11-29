@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Dark mode follows the `dark` class on <html> (set by theme-init.js / useTheme). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * One design for every business type.
+ *
+ *  - Console (owner/staff area): neutral black & white, from public/html/upload.html
+ *  - Public site (landing, sign-in, business pages): cream & green, from public/html/main.html
+ *
+ * Colours are CSS variables so dark mode is a single switch below.
+ */
+@theme {
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@theme inline {
+  /* console */
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  /* public site */
+  --color-cream: var(--cream);
+  --color-ink: var(--ink);
+  --color-leaf: var(--leaf);
+  --color-leaf-dark: var(--leaf-dark);
+  --color-lime: var(--lime);
+  --color-mist: var(--mist);
+  --color-sage: var(--sage);
+  --color-moss: var(--moss);
+  --color-paper: var(--paper);
+  --color-hush: var(--hush);
+}
+
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --subtle: #f5f5f5;
+  --fg: #0a0a0a;
+  --muted: #6b6b6b;
+  --line: #e6e6e6;
+
+  --cream: #f6f7f1;
+  --paper: #ffffff;
+  --ink: #19372e;
+  --hush: #64746d;
+  --leaf: #2f7254;
+  --leaf-dark: #245c42;
+  --lime: #d7ed9b;
+  --mist: #e4e9df; /* hairlines on the public site */
+  --sage: #eaf0e4; /* soft panels */
+  --moss: #edf4df; /* icon tiles */
+
+  /* Primary buttons, toggles, selected chips. Console: black. Public site: green. */
+  --accent: var(--fg);
+  --accent-fg: var(--bg);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.06);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 16px 40px rgb(0 0 0 / 0.1);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: #0a0a0a;
+  --surface: #141414;
+  --subtle: #1f1f1f;
+  --fg: #f5f5f5;
+  --muted: #a1a1a1;
+  --line: #2a2a2a;
+
+  --cream: #0f1713;
+  --paper: #16211c;
+  --ink: #e6efe9;
+  --hush: #9fb2a8;
+  --leaf: #8fcca9;
+  --leaf-dark: #a9dcbd;
+  --lime: #d7ed9b;
+  --mist: #24332c;
+  --sage: #16211c;
+  --moss: #1f3029;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.5), 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+/* Public pages (landing, sign-in, business pages): the same components, in main.html's cream & green. */
+.public {
+  --bg: var(--cream);
+  --surface: var(--paper);
+  --subtle: var(--sage);
+  --fg: var(--ink);
+  --muted: var(--hush);
+  --line: var(--mist);
+  --accent: var(--leaf);
+  --accent-fg: #ffffff;
+  background: var(--cream);
+  color: var(--ink);
+}
+.dark .public {
+  --accent-fg: #0f1713;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  @apply bg-bg text-fg antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-(--accent) focus-visible:ring-offset-2 focus-visible:ring-offset-bg;
+}
+
+/* In a layer so per-element utilities (pl-9, py-1, w-auto…) can override these. */
+@layer components {
+  .input {
+    @apply block min-h-11 w-full rounded-xl border border-line bg-surface px-3.5 py-2 text-base text-fg transition placeholder:text-muted
+           focus:border-fg focus:ring-3 focus:ring-fg/10 sm:text-sm;
+  }
+  .input:disabled {
+    @apply opacity-60;
+  }
+  .input[aria-invalid="true"] {
+    @apply border-red-500;
+  }
+
+  .card {
+    @apply min-w-0 rounded-[20px] border border-line bg-surface shadow-(--shadow-card);
+  }
+  .public .card {
+    @apply shadow-none;
+  }
+
+  /* small uppercase label above headings, as in main.html */
+  .eyebrow {
+    @apply text-[0.76rem] font-extrabold uppercase tracking-[0.15em] text-leaf;
+  }
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+    color: black;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
+.print-only {
+  display: none;
+}
+
+/* Printing a receipt: only the receipt is visible on paper. */
+@media print {
+  body:has(#receipt-print) * {
+    visibility: hidden;
+  }
+  #receipt-print,
+  #receipt-print * {
+    visibility: visible;
+  }
+  #receipt-print {
+    position: fixed;
+    inset: 0;
+    padding: 24px;
+    color: black;
+  }
+}

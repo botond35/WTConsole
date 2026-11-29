@@ -1,0 +1,23 @@
+{
+  "name": "@wt/data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Firestore operations (atomic batches) used by the web app and verified by the rules tests.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@wt/shared": "*"
+  },
+  "peerDependencies": {
+    "firebase": "^13.4.0"
+  },
+  "devDependencies": {
+    "firebase": "^13.4.0",
+    "typescript": "^7.0.2"
+  }
+}

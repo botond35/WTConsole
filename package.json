@@ -1,9 +1,34 @@
 {
-  "dependencies": {
-    "firebase": "^12.10.0"
+  "name": "wt-console",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "workers/*",
+    "tests/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w @wt/web",
+    "emulators": "firebase emulators:start --project demo-wtconsole",
+    "test": "npm run test -w @wt/shared && npm run test:rules",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-wtconsole \"npm run test -w @wt/rules-tests\"",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "deploy:rules": "firebase deploy --only firestore:rules,firestore:indexes,storage",
+    "deploy": "npm run build && firebase deploy --only hosting,firestore,storage",
+    "dev:web": "npm run dev -w @wt/web"
   },
   "devDependencies": {
-    "open-cli": "^9.0.0",
-    "tailwindcss": "^3.4.19"
+    "firebase-tools": "^15.37.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "allowScripts": {
+    "@firebase/util@1.15.3": true,
+    "fsevents@2.3.3": true,
+    "protobufjs@7.6.6": true,
+    "re2@1.27.2": true
   }
 }

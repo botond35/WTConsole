@@ -1,0 +1,22 @@
+{
+  "name": "@wt/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Types, schemas, permission matrix, business-type config and date/money/slot helpers shared by the WT Console web app, rules tests and email worker.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

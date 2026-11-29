@@ -1,0 +1,38 @@
+rules_version = '2';
+
+// WT Console – Cloud Storage rules.
+//   businesses/{biz}/public/**   page photos, logo, gallery  → anyone can read
+//   businesses/{biz}/private/**  dog photos, documents       → members only
+// Writes: active members, images only (PDF also allowed in private), max 5 MB.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isMember(biz) {
+      return request.auth != null
+        && firestore.exists(/databases/(default)/documents/businesses/$(biz)/members/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/businesses/$(biz)/members/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function smallImage() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+    }
+
+    match /businesses/{biz}/public/{path=**} {
+      allow read: if true;
+      allow write: if isMember(biz) && (request.resource == null || smallImage());
+    }
+
+    match /businesses/{biz}/private/{path=**} {
+      allow read: if isMember(biz);
+      allow write: if isMember(biz) && (request.resource == null
+        || (request.resource.size < 5 * 1024 * 1024
+            && request.resource.contentType.matches('image/(jpeg|png|webp|avif)|application/pdf')));
+    }
+
+    match /{everythingElse=**} {
+      allow read, write: if false;
+    }
+  }
+}

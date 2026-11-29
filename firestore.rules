@@ -1,0 +1,586 @@
+rules_version = '2';
+
+// ─────────────────────────────────────────────────────────────────────────────
+//  WT Console – Firestore security rules (Spark plan, no Cloud Functions)
+//
+//  Tenant boundary: everything a business owns lives under businesses/{biz}.
+//  Access = an active doc at businesses/{biz}/members/{uid} + the role's
+//  permission for the section. Public data lives in separate docs that never
+//  hold private fields (pages, directory, public/booking, slotLocks,
+//  services with publicVisible == true).
+//
+//  Trusted multi-document operations (onboarding, booking + slot locks,
+//  invitation accept, receipt numbering, slug claim) are single batches in
+//  which every document checks the others with getAfter()/existsAfter().
+//
+//  Keep in sync with packages/shared (tests compare the copies):
+//    @builtin-roles   ↔ permissions.ts BUILT_IN_ROLES
+//    @reserved-slugs  ↔ slug.ts RESERVED_SLUGS
+//    slot maths       ↔ slots.ts
+// ─────────────────────────────────────────────────────────────────────────────
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Generic helpers ─────────────────────────────────────────────────────
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function isStr(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function isDate(v) { return v is string && v.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'); }
+
+    // `p` is a multi-segment string like 'businesses/x/services/y'. $(p) would
+    // escape the slashes into ONE segment, so build the path from a string.
+    function doc(p) { return path('/databases/' + database + '/documents/' + p); }
+    function bizPath(biz) { return /databases/$(database)/documents/businesses/$(biz); }
+    function memberPath(biz, uid) { return /databases/$(database)/documents/businesses/$(biz)/members/$(uid); }
+    function pagePath(slug) { return /databases/$(database)/documents/pages/$(slug); }
+
+    // ── Membership & permissions ────────────────────────────────────────────
+    function memberData(biz) { return get(memberPath(biz, me())).data; }
+
+    function isMember(biz) {
+      return signedIn() && exists(memberPath(biz, me())) && memberData(biz).status == 'active';
+    }
+
+    function isOwner(biz) { return isMember(biz) && memberData(biz).roleId == 'owner'; }
+
+    // @builtin-roles-begin
+    function builtinRoles() {
+      return {
+        'admin': {
+          'dashboard': 'edit', 'bookings': 'edit', 'clients': 'edit', 'dogs': 'edit',
+          'vaccinations': 'edit', 'services': 'edit', 'invoices': 'edit', 'analytics': 'edit',
+          'schedule': 'edit', 'leave': 'edit', 'team': 'edit', 'page': 'edit',
+          'settings': 'view', 'shelter': 'edit'
+        },
+        'staff': {
+          'dashboard': 'view', 'bookings': 'own', 'clients': 'view', 'dogs': 'view',
+          'vaccinations': 'none', 'services': 'view', 'invoices': 'none', 'analytics': 'none',
+          'schedule': 'view', 'leave': 'own', 'team': 'none', 'page': 'none',
+          'settings': 'none', 'shelter': 'view'
+        }
+      };
+    }
+    // @builtin-roles-end
+
+    // Permission level ('none' | 'view' | 'own' | 'edit') of the caller in a section.
+    function perm(biz, section) {
+      let roleId = memberData(biz).roleId;
+      return roleId == 'owner' ? 'edit'
+        : roleId in builtinRoles() ? builtinRoles()[roleId][section]
+        : get(doc('businesses/' + biz + '/roles/' + roleId)).data.permissions.get(section, 'none');
+    }
+
+    function canView(biz, s)    { return isMember(biz) && perm(biz, s) != 'none'; }
+    function canEdit(biz, s)    { return isMember(biz) && perm(biz, s) in ['edit', 'own']; }
+    function canEditAll(biz, s) { return isMember(biz) && perm(biz, s) == 'edit'; }
+
+    // The business doc is being created in this very batch by the caller (onboarding).
+    function creatingBiz(biz) {
+      return signedIn()
+        && !exists(bizPath(biz))
+        && existsAfter(bizPath(biz))
+        && getAfter(bizPath(biz)).data.ownerUid == me();
+    }
+
+    // ── Users: private profile, only the user ───────────────────────────────
+    // businessIds/lastBusinessId are UI conveniences; rules never trust them.
+    match /users/{userId} {
+      allow get, create, update: if signedIn() && me() == userId;
+      allow delete: if signedIn() && me() == userId;
+      allow list: if false;
+    }
+
+    // ── Businesses ──────────────────────────────────────────────────────────
+    match /businesses/{biz} {
+
+      function businessShape() {
+        let b = incoming();
+        return b.keys().hasOnly(['name', 'type', 'ownerUid', 'mode', 'slug', 'contact', 'settings', 'modules', 'createdAt', 'updatedAt'])
+          && b.keys().hasAll(['name', 'type', 'ownerUid', 'mode', 'slug', 'contact', 'settings', 'modules', 'createdAt', 'updatedAt'])
+          && isStr(b.name, 1, 80)
+          && b.type in ['walker', 'vet', 'groomer', 'trainer', 'sitter', 'kennel', 'shelter', 'other']
+          && b.mode in ['solo', 'team']
+          && b.contact is map && b.settings is map && b.modules is map;
+      }
+
+      // slug may only point at a page this business owns (claimed in the same batch).
+      function slugConsistent() {
+        let s = incoming().slug;
+        return s == null
+          || (existsAfter(pagePath(s)) && getAfter(pagePath(s)).data.bizId == biz);
+      }
+
+      allow get: if isMember(biz);
+      allow list: if false;
+
+      allow create: if signedIn()
+        && businessShape()
+        && incoming().ownerUid == me()
+        && incoming().createdAt == request.time
+        && slugConsistent()
+        && existsAfter(memberPath(biz, me()))
+        && getAfter(memberPath(biz, me())).data.roleId == 'owner';
+
+      allow update: if businessShape()
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && (
+          (canEditAll(biz, 'settings') && !changed().hasAny(['slug']))
+          || (isOwner(biz) && changed().hasOnly(['slug', 'updatedAt']) && slugConsistent()
+              // releasing/changing a slug deletes the old page in the same batch
+              && (existing().slug == null || !existsAfter(pagePath(existing().slug))))
+        );
+
+      allow delete: if isOwner(biz);
+
+      // ── Members ───────────────────────────────────────────────────────────
+      match /members/{memberUid} {
+
+        function memberShape() {
+          let m = incoming();
+          return m.keys().hasOnly(['displayName', 'email', 'roleId', 'status', 'color', 'joinedAt', 'inviteToken', 'schedule', 'phone'])
+            && m.keys().hasAll(['displayName', 'email', 'roleId', 'status', 'color', 'joinedAt', 'inviteToken'])
+            && isStr(m.displayName, 1, 100) && m.status in ['active', 'suspended'] && isStr(m.roleId, 1, 40)
+            // weekly work schedule, same shape as opening hours (shown in the calendar)
+            && (!('schedule' in m) || m.schedule is map)
+            && (!('phone' in m) || isStr(m.phone, 0, 30));
+        }
+
+        function inviteAccept() {
+          let token = incoming().inviteToken;
+          let inv = get(doc('invitations/' + token)).data;
+          return token is string
+            && inv.bizId == biz
+            && inv.revoked == false
+            && inv.usedBy == null
+            && inv.expiresAt > request.time
+            && (inv.email == '' || inv.email == request.auth.token.email)
+            && inv.roleId != 'owner'
+            && incoming().roleId == inv.roleId
+            && incoming().status == 'active'
+            && getAfter(doc('invitations/' + token)).data.usedBy == me();
+        }
+
+        allow read: if isMember(biz);
+
+        allow create: if signedIn() && memberUid == me() && memberShape()
+          && incoming().joinedAt == request.time
+          && (
+            // owner bootstrap during onboarding
+            (incoming().roleId == 'owner' && incoming().inviteToken == null && creatingBiz(biz))
+            // teammate joining through an invitation
+            || inviteAccept()
+          );
+
+        allow update: if memberShape() && (
+          (canEditAll(biz, 'team') && existing().roleId != 'owner' && incoming().roleId != 'owner'
+            && changed().hasOnly(['roleId', 'status', 'color', 'displayName', 'schedule']))
+          // everyone edits their own profile
+          || (memberUid == me() && changed().hasOnly(['displayName', 'color', 'phone']))
+          // the owner also plans their own working hours
+          || (memberUid == me() && isOwner(biz) && changed().hasOnly(['displayName', 'color', 'phone', 'schedule']))
+        );
+
+        allow delete: if existing().roleId != 'owner'
+          && (canEditAll(biz, 'team') || (signedIn() && memberUid == me()));
+      }
+
+      // ── Custom roles ──────────────────────────────────────────────────────
+      match /roles/{roleId} {
+        allow read: if isMember(biz);
+        allow write: if isOwner(biz) && !(roleId in ['owner', 'admin', 'staff']);
+      }
+
+      // ── Leave: vacation, sick days (notice rule, approval) ────────────────
+      match /leavePolicies/{policyId} {
+        allow read: if isMember(biz);
+        allow write: if policyId == 'default' && canEditAll(biz, 'leave')
+          && incoming().keys().hasOnly(['minNoticeDays', 'enforcement', 'annualAllowanceDays'])
+          && incoming().minNoticeDays is int && incoming().minNoticeDays >= 0 && incoming().minNoticeDays <= 365
+          && incoming().enforcement in ['block', 'flag']
+          && incoming().annualAllowanceDays is int && incoming().annualAllowanceDays >= 0 && incoming().annualAllowanceDays <= 365;
+      }
+
+      match /leaveRequests/{requestId} {
+        function leaveKeys() {
+          return ['staffUid', 'staffName', 'type', 'startDate', 'endDate', 'days', 'reason', 'noticeDays', 'violatesNotice',
+                  'status', 'createdBy', 'createdAt', 'decidedBy', 'decidedAt', 'decisionNote'];
+        }
+        function leaveShape() {
+          let l = incoming();
+          return l.keys().hasOnly(leaveKeys()) && l.keys().hasAll(leaveKeys())
+            && l.type in ['vacation', 'sick', 'other']
+            && isDate(l.startDate) && isDate(l.endDate) && l.startDate <= l.endDate
+            && l.days is int && l.days >= 0 && l.days <= 366
+            && isStr(l.reason, 0, 500) && isStr(l.staffName, 1, 100) && isStr(l.decisionNote, 0, 500)
+            && l.noticeDays is int && l.violatesNotice is bool
+            && l.createdBy == me() && l.createdAt == request.time;
+        }
+        function policyPath() { return /databases/$(database)/documents/businesses/$(biz)/leavePolicies/default; }
+        // defaults = DEFAULT_LEAVE_POLICY in packages/shared/src/leave.ts
+        function minNotice() { return exists(policyPath()) ? get(policyPath()).data.minNoticeDays : 7; }
+        function blocking() { return exists(policyPath()) && get(policyPath()).data.enforcement == 'block'; }
+        function startTs(d) {
+          let p = d.split('-');
+          return timestamp.date(int(p[0]), int(p[1]), int(p[2]));
+        }
+        // sick leave cannot be planned, so the notice rule never applies to it
+        // whole days: the first day must be at least N days after today (UTC dates)
+        function noticeOk(l) { return l.type == 'sick' || startTs(l.startDate) >= request.time.date() + duration.value(minNotice(), 'd'); }
+
+        allow read: if isMember(biz) && (resource.data.staffUid == me() || perm(biz, 'leave') in ['view', 'edit']);
+
+        allow create: if isMember(biz) && leaveShape() && (
+          // a member asks for their own leave; short notice is refused or flagged per the policy
+          (incoming().staffUid == me() && incoming().status == 'pending'
+            && incoming().decidedBy == null && incoming().decidedAt == null
+            && incoming().violatesNotice == !noticeOk(incoming())
+            && (noticeOk(incoming()) || !blocking()))
+          // the manager records leave for a teammate (e.g. a sick day phoned in)
+          || (canEditAll(biz, 'leave') && exists(memberPath(biz, incoming().staffUid))
+            && ((incoming().status == 'pending' && incoming().decidedBy == null && incoming().decidedAt == null)
+              || (incoming().status == 'approved' && incoming().decidedBy == me() && incoming().decidedAt == request.time)))
+        );
+
+        allow update: if (
+            canEditAll(biz, 'leave')
+            && changed().hasOnly(['status', 'decidedBy', 'decidedAt', 'decisionNote'])
+            && incoming().status in ['approved', 'rejected', 'cancelled']
+            && incoming().decidedBy == me() && incoming().decidedAt == request.time
+          ) || (
+            // withdraw my own request
+            existing().staffUid == me() && existing().status in ['pending', 'approved']
+            && changed().hasOnly(['status']) && incoming().status == 'cancelled'
+          );
+
+        allow delete: if false;
+      }
+
+      // ── Public booking settings (no PII) ──────────────────────────────────
+      match /public/{docId} {
+        function bookingSettingsShape() {
+          let c = incoming();
+          return docId == 'booking'
+            && c.keys().hasOnly(['bizId', 'businessName', 'acceptingBookings', 'slotStepMin', 'leadMinutes', 'horizonDays',
+                                 'openingHours', 'notifyEmail', 'staffUids', 'defaultStaffUid', 'timeZone', 'locale', 'currency'])
+            && c.bizId == biz
+            && c.acceptingBookings is bool
+            && c.slotStepMin in [15, 30, 60]
+            && c.leadMinutes is int && c.leadMinutes >= 0
+            && c.horizonDays is int && c.horizonDays >= 1 && c.horizonDays <= 365
+            && c.staffUids is list && c.staffUids.size() >= 1 && c.staffUids.size() <= 50
+            && c.defaultStaffUid in c.staffUids
+            && c.openingHours is map;
+        }
+        allow get: if docId == 'booking';
+        allow list: if false;
+        allow create: if bookingSettingsShape() && (creatingBiz(biz) || canEditAll(biz, 'settings'));
+        allow update: if bookingSettingsShape() && canEditAll(biz, 'settings');
+        allow delete: if false;
+      }
+
+      // ── Services (public when active && publicVisible) ────────────────────
+      match /services/{serviceId} {
+        function serviceShape() {
+          let s = incoming();
+          return s.keys().hasOnly(['name', 'description', 'category', 'priceAmount', 'currency', 'durationMin', 'bufferMin',
+                                   'active', 'publicVisible', 'sort', 'createdAt', 'updatedAt'])
+            && s.keys().hasAll(['name', 'category', 'priceAmount', 'currency', 'durationMin', 'bufferMin', 'active', 'publicVisible'])
+            && isStr(s.name, 1, 80)
+            && s.priceAmount is int && s.priceAmount >= 0
+            && s.durationMin is int && s.durationMin >= 5 && s.durationMin <= 1440
+            && s.bufferMin is int && s.bufferMin >= 0 && s.bufferMin <= 240
+            && s.active is bool && s.publicVisible is bool;
+        }
+        allow read: if (resource.data.active == true && resource.data.publicVisible == true) || isMember(biz);
+        allow create: if serviceShape() && (creatingBiz(biz) || canEditAll(biz, 'services'));
+        allow update: if serviceShape() && canEditAll(biz, 'services');
+        allow delete: if canEditAll(biz, 'services');
+      }
+
+      // ── Clients & dogs (never public) ─────────────────────────────────────
+      match /clients/{clientId} {
+        allow read: if canView(biz, 'clients');
+        allow create, update: if canEdit(biz, 'clients') && isStr(incoming().name, 1, 100);
+        allow delete: if canEditAll(biz, 'clients');
+      }
+
+      match /dogs/{dogId} {
+        allow read: if canView(biz, 'dogs');
+        allow create, update: if canEdit(biz, 'dogs') && isStr(incoming().name, 1, 60);
+        allow delete: if canEditAll(biz, 'dogs');
+
+        match /vaccinations/{vaxId} {
+          allow read: if canView(biz, 'vaccinations');
+          allow create: if canEdit(biz, 'vaccinations') && incoming().createdBy == me();
+          allow update: if canEdit(biz, 'vaccinations') && incoming().createdBy == existing().createdBy;
+          allow delete: if canEditAll(biz, 'vaccinations');
+        }
+      }
+
+      // ── Bookings + slot locks (no double-booking) ─────────────────────────
+      match /bookings/{bookingId} {
+
+        function bookingKeys() {
+          return ['serviceId', 'service', 'staffUid', 'date', 'startMin', 'endMin', 'step', 'cells', 'startAt', 'status',
+                  'source', 'contact', 'dog', 'clientId', 'dogId', 'notes', 'internalNotes', 'locale', 'consent',
+                  'createdBy', 'createdAt', 'decidedBy', 'decidedAt', 'emailLog'];
+        }
+
+        function lockAfter(b, i) {
+          return i >= b.cells
+            || getAfter(doc('businesses/' + biz + '/slotLocks/' + b.staffUid + '_' + b.date + '_' + string(b.startMin + i * b.step)))
+                 .data.bookingId == bookingId;
+        }
+
+        function allLocksAfter(b) {
+          return lockAfter(b, 0) && lockAfter(b, 1) && lockAfter(b, 2) && lockAfter(b, 3)
+              && lockAfter(b, 4) && lockAfter(b, 5) && lockAfter(b, 6) && lockAfter(b, 7);
+        }
+
+        function validBooking() {
+          let b = incoming();
+          let svc = get(doc('businesses/' + biz + '/services/' + b.serviceId)).data;
+          let cfg = get(doc('businesses/' + biz + '/public/booking')).data;
+          return signedIn()
+            && b.keys().hasOnly(bookingKeys()) && b.keys().hasAll(bookingKeys())
+            && b.createdBy == me() && b.createdAt == request.time
+            && b.decidedBy == null && b.decidedAt == null && b.emailLog == {}
+            // price & duration come from the service, not from the client
+            && b['service'].name == svc.name
+            && b['service'].durationMin == svc.durationMin
+            && b['service'].bufferMin == svc.bufferMin
+            && b['service'].priceAmount == svc.priceAmount
+            && b['service'].currency == svc.currency
+            // slot maths (see packages/shared/src/slots.ts)
+            && b.step == cfg.slotStepMin
+            && b.startMin is int && b.startMin >= 0 && b.startMin % b.step == 0
+            && b.endMin == b.startMin + svc.durationMin
+            // cells == ceil((duration + buffer) / step), in integer arithmetic
+            && b.cells is int
+            && b.cells * b.step >= svc.durationMin + svc.bufferMin
+            && (b.cells - 1) * b.step < svc.durationMin + svc.bufferMin
+            && b.cells >= 1 && b.cells <= 8
+            && b.startMin + b.cells * b.step <= 1440
+            && isDate(b.date)
+            && b.startAt is timestamp
+            && b.staffUid in cfg.staffUids
+            && isStr(b.contact.name, 1, 100) && isStr(b.contact.phone, 6, 30) && isStr(b.contact.email, 0, 200)
+            && isStr(b.dog.name, 1, 60)
+            && isStr(b.notes, 0, 1000)
+            && b.locale in ['hu', 'en']
+            && (
+              // public visitor (anonymous auth is fine)
+              (b.source == 'public' && b.status == 'pending'
+                && cfg.acceptingBookings == true
+                && svc.active == true && svc.publicVisible == true
+                && b.consent == true
+                && b.clientId == null && b.dogId == null && b.internalNotes == ''
+                && b.startAt > request.time
+                && b.startAt < request.time + duration.value(cfg.horizonDays, 'd'))
+              // staff creating a booking in the console
+              || (b.source == 'console' && b.status in ['pending', 'confirmed'] && canEdit(biz, 'bookings'))
+            )
+            && allLocksAfter(b);
+        }
+
+        function canSeeBooking() {
+          return canView(biz, 'bookings')
+            && (perm(biz, 'bookings') != 'own' || resource.data.staffUid == me());
+        }
+
+        // The email worker calls Firestore with the caller's ID token and marks an event as sent, once.
+        function emailLogOnly() {
+          let d = incoming().emailLog.diff(existing().emailLog);
+          return changed().hasOnly(['emailLog'])
+            && d.addedKeys().size() == 1 && d.changedKeys().size() == 0 && d.removedKeys().size() == 0
+            && (
+              (d.addedKeys().hasOnly(['created']) && incoming().emailLog.created == request.time)
+              || (d.addedKeys().hasOnly(['confirmed']) && incoming().emailLog.confirmed == request.time)
+              || (d.addedKeys().hasOnly(['cancelled']) && incoming().emailLog.cancelled == request.time)
+            )
+            && (existing().createdBy == me() || isMember(biz));
+        }
+
+        allow get: if canSeeBooking() || (signedIn() && resource.data.createdBy == me());
+        allow list: if canSeeBooking();
+        allow create: if validBooking();
+        allow update: if (
+            canEdit(biz, 'bookings')
+            && (perm(biz, 'bookings') != 'own' || existing().staffUid == me())
+            && changed().hasOnly(['status', 'clientId', 'dogId', 'internalNotes', 'decidedBy', 'decidedAt'])
+            && incoming().status in ['pending', 'confirmed', 'cancelled', 'completed', 'no_show']
+            && (!changed().hasAny(['status']) || (incoming().decidedBy == me() && incoming().decidedAt == request.time))
+          )
+          || emailLogOnly();
+        allow delete: if false;
+      }
+
+      match /slotLocks/{lockId} {
+        function lockShape() {
+          let l = incoming();
+          return l.keys().hasOnly(['kind', 'bookingId', 'staffUid', 'date', 'startMin'])
+            && l.keys().hasAll(['kind', 'bookingId', 'staffUid', 'date', 'startMin'])
+            && l.startMin is int && isDate(l.date)
+            && lockId == l.staffUid + '_' + l.date + '_' + string(l.startMin);
+        }
+
+        // A booking lock must lie on a cell of a booking created in this same batch.
+        function coveredByNewBooking() {
+          let l = incoming();
+          let b = getAfter(doc('businesses/' + biz + '/bookings/' + l.bookingId)).data;
+          return b.createdAt == request.time
+            && b.staffUid == l.staffUid && b.date == l.date
+            && l.startMin >= b.startMin && l.startMin < b.startMin + b.cells * b.step
+            && (l.startMin - b.startMin) % b.step == 0;
+        }
+
+        allow read: if true; // public availability; holds no personal data
+        allow create: if lockShape() && (
+          (incoming().kind == 'booking' && incoming().bookingId is string && coveredByNewBooking())
+          || (incoming().kind == 'block' && incoming().bookingId == null && canEdit(biz, 'bookings'))
+        );
+        allow update: if false;
+        allow delete: if canEdit(biz, 'bookings') && (
+          existing().kind == 'block'
+          || getAfter(doc('businesses/' + biz + '/bookings/' + existing().bookingId)).data.status in ['cancelled', 'no_show']
+        );
+      }
+
+      // ── Receipts (gapless numbering via counter in the same transaction) ──
+      match /counters/{counterId} {
+        allow read: if canView(biz, 'invoices');
+        allow create: if counterId == 'receipts' && canEdit(biz, 'invoices')
+          && incoming().keys().hasOnly(['next']) && incoming().next == 2
+          && existsAfter(doc('businesses/' + biz + '/receipts/1'));
+        allow update: if counterId == 'receipts' && canEdit(biz, 'invoices')
+          && incoming().keys().hasOnly(['next']) && incoming().next == existing().next + 1
+          && existsAfter(doc('businesses/' + biz + '/receipts/' + string(existing().next)));
+        allow delete: if false;
+      }
+
+      match /receipts/{receiptId} {
+        function expectedSeq() {
+          let c = doc('businesses/' + biz + '/counters/receipts');
+          return exists(c) ? get(c).data.next : 1;
+        }
+        allow read: if canView(biz, 'invoices');
+        allow create: if canEdit(biz, 'invoices')
+          && incoming().seq is int
+          && incoming().seq == expectedSeq()
+          && receiptId == string(incoming().seq)
+          && getAfter(doc('businesses/' + biz + '/counters/receipts')).data.next == incoming().seq + 1
+          && incoming().number.matches('^[A-Z]{1,6}-[0-9]{4}-0*' + string(incoming().seq) + '$')
+          && incoming().status in ['issued', 'paid']
+          && incoming().createdBy == me() && incoming().createdAt == request.time
+          && incoming().lines is list && incoming().lines.size() >= 1 && incoming().total is int;
+        allow update: if canEdit(biz, 'invoices')
+          && changed().hasOnly(['status', 'paidAt', 'paymentMethod'])
+          && incoming().status in ['issued', 'paid', 'void']
+          && existing().status != 'void';
+        allow delete: if false; // void instead of delete: numbers stay gapless
+      }
+
+      // ── Notifications ─────────────────────────────────────────────────────
+      match /notifications/{notificationId} {
+        allow read: if isMember(biz);
+        allow create: if isMember(biz) && incoming().readBy == [];
+        allow update: if isMember(biz) && changed().hasOnly(['readBy'])
+          && incoming().readBy.toSet().difference(existing().readBy.toSet()) == [me()].toSet();
+        allow delete: if canEditAll(biz, 'settings');
+      }
+
+      // ── Audit log (append-only) ───────────────────────────────────────────
+      match /auditLog/{entryId} {
+        allow read: if isOwner(biz);
+        allow create: if isMember(biz) && incoming().actorUid == me() && incoming().at == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ── Invitations: 128-bit random token as id; get-by-id only ─────────────
+    match /invitations/{token} {
+      allow get: if signedIn();
+      allow list: if canEditAll(resource.data.bizId, 'team');
+      allow create: if token.size() >= 22
+        && canEditAll(incoming().bizId, 'team')
+        && incoming().keys().hasOnly(['bizId', 'bizName', 'roleId', 'email', 'createdBy', 'createdAt', 'expiresAt', 'usedBy', 'usedAt', 'revoked'])
+        && incoming().createdBy == me() && incoming().createdAt == request.time
+        && incoming().usedBy == null && incoming().usedAt == null && incoming().revoked == false
+        && incoming().roleId != 'owner'
+        && incoming().expiresAt > request.time
+        && incoming().expiresAt <= request.time + duration.value(30, 'd');
+      allow update: if (canEditAll(existing().bizId, 'team') && changed().hasOnly(['revoked']) && incoming().revoked == true)
+        || (signedIn()
+            && existing().usedBy == null && existing().revoked == false && existing().expiresAt > request.time
+            && changed().hasOnly(['usedBy', 'usedAt'])
+            && incoming().usedBy == me() && incoming().usedAt == request.time
+            && getAfter(memberPath(existing().bizId, me())).data.inviteToken == token);
+      allow delete: if false;
+    }
+
+    // ── Public pages: doc id = slug → unique by construction ────────────────
+    match /pages/{slug} {
+
+      // @reserved-slugs-begin
+      function reservedSlugs() {
+        return ['about', 'account', 'admin', 'api', 'app', 'assets', 'auth', 'billing', 'blog', 'book',
+                'booking', 'bookings', 'console', 'contact', 'dashboard', 'dev', 'directory', 'docs', 'help',
+                'home', 'invite', 'join', 'legal', 'login', 'logout', 'mail', 'new', 'pricing', 'privacy',
+                'public', 'register', 'settings', 'signin', 'signup', 'staging', 'static', 'status', 'support',
+                'terms', 'test', 'vaccination', 'vax', 'walktogether', 'wt', 'www'];
+      }
+      // @reserved-slugs-end
+
+      function pageShape() {
+        let p = incoming();
+        return p.keys().hasOnly(['bizId', 'published', 'businessName', 'businessType', 'theme', 'blocks', 'contact', 'seo', 'updatedAt', 'updatedBy'])
+          && p.keys().hasAll(['bizId', 'published', 'businessName', 'businessType', 'theme', 'blocks', 'contact', 'seo', 'updatedAt', 'updatedBy'])
+          && p.published is bool
+          && isStr(p.businessName, 1, 80)
+          && p.blocks is list && p.blocks.size() <= 20
+          && p.updatedBy == me() && p.updatedAt == request.time;
+      }
+
+      // resource == null: reading a free slug must succeed (availability check);
+      // an unpublished page answers permission-denied, which the UI treats as "taken".
+      allow get: if resource == null || resource.data.published == true || isMember(resource.data.bizId);
+      allow list: if resource.data.published == true;
+
+      allow create: if pageShape()
+        && slug.matches('^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$') && !slug.matches('.*--.*')
+        && !(slug in reservedSlugs())
+        && (isOwner(incoming().bizId) || creatingBiz(incoming().bizId))
+        && getAfter(bizPath(incoming().bizId)).data.slug == slug;
+
+      allow update: if pageShape()
+        && incoming().bizId == existing().bizId
+        && canEditAll(existing().bizId, 'page');
+
+      allow delete: if isOwner(existing().bizId)
+        && getAfter(bizPath(existing().bizId)).data.slug != slug;
+    }
+
+    // ── Public directory (opt-in listing) ───────────────────────────────────
+    match /directory/{bizId} {
+      allow read: if true;
+      allow create, update: if canEditAll(bizId, 'page')
+        && incoming().keys().hasOnly(['name', 'type', 'slug', 'city', 'cityKey', 'geohash', 'summary', 'logoUrl', 'updatedAt'])
+        && getAfter(bizPath(bizId)).data.slug == incoming().slug;
+      allow delete: if canEditAll(bizId, 'page');
+    }
+
+    // ── Vaccination share links (read by unguessable token) ─────────────────
+    match /vaccinationShares/{token} {
+      allow get: if resource.data.revoked == false || canView(resource.data.bizId, 'vaccinations');
+      allow list: if false;
+      allow create: if token.size() >= 22 && canEdit(incoming().bizId, 'vaccinations') && incoming().revoked == false;
+      allow update: if canEdit(existing().bizId, 'vaccinations') && incoming().bizId == existing().bizId;
+      allow delete: if false;
+    }
+  }
+}

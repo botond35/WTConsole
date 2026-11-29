@@ -1,0 +1,19 @@
+{
+  "name": "@wt/rules-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Firestore security rules tests. Run from the repo root: npm run test:rules (starts the emulator).",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^24.19.4",
+    "@wt/data": "*",
+    "@wt/shared": "*",
+    "firebase": "^13.4.0",
+    "vitest": "^5.1.2"
+  }
+}

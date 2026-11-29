@@ -1,0 +1,32 @@
+# dependencies & builds
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# firebase / cloudflare local state
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+storage-debug.log
+.wrangler/
+.dev.vars
+
+# env & secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+*.icloud
+.idea/
+
+# archives of the working tree
+*.zip
+
+# local emulator data (npm run dev)
+.emulator-data/
