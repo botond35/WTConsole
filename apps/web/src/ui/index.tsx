@@ -192,13 +192,13 @@ export function Toggle({
 /* ── Layout bits ────────────────────────────────────────────────────── */
 
 /**
- * A titled section. Flat on purpose: no box, just a hairline above it, so
- * pages don't become boxes inside boxes. Use the `.card` class only for
+ * A titled section. Flat on purpose: no box and no divider lines; whitespace
+ * separates sections, so pages don't become boxes inside boxes. Use the `.card` class only for
  * things that really are separate items (a booking, a colleague).
  */
 export function Card({ children, className, title, action }: { children: ReactNode; className?: string; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={cx("min-w-0 border-t border-line pt-5", className)}>
+    <section className={cx("min-w-0", className)}>
       {(title || action) && (
         <header className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[1.05rem] font-semibold tracking-tight text-fg">{title}</h2>
@@ -210,11 +210,11 @@ export function Card({ children, className, title, action }: { children: ReactNo
   );
 }
 
-/** Key numbers in one row with thin dividers (no tiles). */
+/** Key numbers in one row, separated by whitespace (no tiles, no dividers). */
 export function Stats({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode; to?: string; icon?: ReactNode }[] }) {
   return (
-    <dl className="grid grid-cols-2 gap-y-4 border-y border-line py-5 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
-      {items.map((k, i) => {
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-5 py-2 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none">
+      {items.map((k) => {
         const body = (
           <>
             <dt className="flex items-center gap-1.5 text-sm text-muted">
@@ -226,7 +226,7 @@ export function Stats({ items }: { items: { label: string; value: ReactNode; sub
           </>
         );
         return (
-          <div key={k.label} className={cx("min-w-0 px-5", i % 2 === 0 ? "max-lg:border-l-0 max-lg:pl-0" : "border-l border-line", i > 0 && "lg:border-l lg:border-line", i === 0 && "lg:pl-0")}>
+          <div key={k.label} className="min-w-0">
             {k.to ? (
               <Link to={k.to} className="block rounded-lg hover:opacity-70">
                 {body}

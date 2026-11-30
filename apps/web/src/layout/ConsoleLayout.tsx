@@ -170,7 +170,7 @@ export function ConsoleLayout() {
           ))}
         </nav>
 
-        <div className="space-y-3 border-t border-line pt-4">
+        <div className="space-y-3 pt-2">
           <NavLink
             to="/console/profile"
             aria-label={closed ? t("nav.profile") : undefined}

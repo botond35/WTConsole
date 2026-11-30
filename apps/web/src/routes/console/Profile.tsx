@@ -4,8 +4,8 @@
  * /console/team/:uid is a colleague's (for people who manage the team).
  */
 import { collection, doc, orderBy, query, Timestamp, where } from "firebase/firestore";
-import { ArrowLeft, CalendarClock, Mail, Palmtree, Pencil, Phone, ShieldCheck, Undo2 } from "lucide-react";
-import { useState } from "react";
+import { ArrowLeft, CalendarClock, Clock, Mail, Palmtree, Pencil, Phone, ShieldCheck, Undo2, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { updateMember, withdrawLeave } from "@wt/data";
@@ -27,7 +27,7 @@ import { useCollection, useDocument, type WithId } from "../../lib/firestore.ts"
 import { initials, useFmt } from "../../lib/format.ts";
 import { useLeavePolicy, useLeaveRequests, usedThisYear, type LeaveRequest } from "../../lib/leave.ts";
 import { AREAS, useCustomRoles, useRoleName } from "../../lib/roles.ts";
-import { Badge, Button, Card, ErrorNote, Modal, Spinner, TextField, cx, type BadgeTone } from "../../ui/index.tsx";
+import { Badge, Button, ErrorNote, Modal, Spinner, TextField, cx, type BadgeTone } from "../../ui/index.tsx";
 import { MemberDialog } from "./Team.tsx";
 
 const MEMBER_COLORS = ["#2F6FE4", "#2F9E52", "#D8493D", "#C98A12", "#7C5CFC", "#D6499E", "#10A398", "#E8590C"];
@@ -83,7 +83,7 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
   const upcoming = bookings.data.filter((b) => b.status !== "cancelled");
 
   return (
-    <>
+    <div className="mx-auto max-w-3xl">
       {fromTeam && (
         <Link to="/console/team" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-muted hover:text-fg">
           <ArrowLeft className="size-4" aria-hidden />
@@ -91,88 +91,95 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
         </Link>
       )}
 
-      {/* header */}
-      <section className="mb-8 flex flex-col gap-5 sm:flex-row sm:items-center">
-        <span className="grid size-20 shrink-0 place-items-center rounded-2xl text-2xl font-bold text-white" style={{ background: m.color }}>
+      {/* header: who they are */}
+      <section className="mb-10 flex flex-col items-center text-center">
+        <span className="grid size-24 shrink-0 place-items-center rounded-3xl text-3xl font-bold text-white" style={{ background: m.color }}>
           {initials(m.displayName)}
         </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[1.75rem] font-semibold leading-tight tracking-[-0.03em]">{m.displayName}</h1>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <Badge>{roleName(m.roleId)}</Badge>
-            {settings.staffUids.includes(m.id) && <Badge tone="green">{t("team.bookable")}</Badge>}
-            {m.status === "suspended" && <Badge tone="amber">{t("team.suspended")}</Badge>}
+        <h1 className="mt-4 max-w-full truncate text-[1.75rem] font-semibold leading-tight tracking-[-0.03em]">{m.displayName}</h1>
+        <div className="mt-2 flex flex-wrap justify-center gap-2">
+          <Badge>{roleName(m.roleId)}</Badge>
+          {settings.staffUids.includes(m.id) && <Badge tone="green">{t("team.bookable")}</Badge>}
+          {m.status === "suspended" && <Badge tone="amber">{t("team.suspended")}</Badge>}
+        </div>
+        <ul className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-sm text-muted">
+          {m.email && (
+            <li className="flex items-center gap-1.5">
+              <Mail className="size-4" aria-hidden />
+              <a href={`mailto:${m.email}`} className="hover:text-fg">
+                {m.email}
+              </a>
+            </li>
+          )}
+          {m.phone && (
+            <li className="flex items-center gap-1.5">
+              <Phone className="size-4" aria-hidden />
+              <a href={`tel:${m.phone.replace(/\s/g, "")}`} className="hover:text-fg">
+                {m.phone}
+              </a>
+            </li>
+          )}
+          {m.joinedAt && "toDate" in m.joinedAt && <li>{t("profile.since", { date: fmt.date(isoOf(m.joinedAt.toDate()), "long") })}</li>}
+        </ul>
+        {(isMe || canManage) && (
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            {isMe && (
+              <Button variant="secondary" size="sm" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(true)}>
+                {t("profile.edit")}
+              </Button>
+            )}
+            {canManage && (
+              <Button variant="secondary" size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} onClick={() => setEditingAccess(true)}>
+                {m.roleId === "owner" ? t("team.editSchedule") : t("team.editAccess")}
+              </Button>
+            )}
           </div>
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-muted">
-            {m.email && (
-              <li className="flex items-center gap-1.5">
-                <Mail className="size-4" aria-hidden />
-                <a href={`mailto:${m.email}`} className="hover:text-fg">
-                  {m.email}
-                </a>
-              </li>
-            )}
-            {m.phone && (
-              <li className="flex items-center gap-1.5">
-                <Phone className="size-4" aria-hidden />
-                <a href={`tel:${m.phone.replace(/\s/g, "")}`} className="hover:text-fg">
-                  {m.phone}
-                </a>
-              </li>
-            )}
-            {m.joinedAt && "toDate" in m.joinedAt && <li>{t("profile.since", { date: fmt.date(isoOf(m.joinedAt.toDate()), "long") })}</li>}
-          </ul>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {isMe && (
-            <Button variant="secondary" size="sm" icon={<Pencil className="size-4" aria-hidden />} onClick={() => setEditing(true)}>
-              {t("profile.edit")}
-            </Button>
-          )}
-          {canManage && (
-            <Button variant="secondary" size="sm" icon={<ShieldCheck className="size-4" aria-hidden />} onClick={() => setEditingAccess(true)}>
-              {m.roleId === "owner" ? t("team.editSchedule") : t("team.editAccess")}
-            </Button>
-          )}
-        </div>
+        )}
       </section>
 
-      <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-        {/* schedule */}
-        <Card title={t("team.schedule")}>
-          <ul className="divide-y divide-line">
-            {WEEKDAYS.map((d) => {
-              const ranges = m.schedule?.[d] ?? [];
-              return (
-                <li key={d} className="flex items-center justify-between py-2 text-sm first:pt-0 last:pb-0">
-                  <span className={cx("font-medium", !ranges.length && "text-muted")}>{t(`weekdays.${d}`)}</span>
-                  <span className={cx("tabular-nums", !ranges.length && "text-muted")}>
-                    {ranges.length ? ranges.map((r) => `${r.start}–${r.end}`).join(", ") : t("profile.off")}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+      <div className="space-y-5">
+        {/* upcoming jobs */}
+        {seeBookings && (
+          <Panel icon={CalendarClock} title={t("profile.upcoming")}>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-muted">{t("profile.noUpcoming")}</p>
+            ) : (
+              <ol className="space-y-1">
+                {upcoming.slice(0, 8).map((b) => (
+                  <li key={b.id} className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 text-sm">
+                    <span className="w-28 shrink-0 tabular-nums text-muted">
+                      {fmt.date(b.date, "short")} {fmt.time(b.startMin)}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      {b.dog.name} · {b.service.name}
+                    </span>
+                    <StatusBadge status={b.status} />
+                  </li>
+                ))}
+              </ol>
+            )}
+          </Panel>
+        )}
 
         {/* leave */}
-        <Card
+        <Panel
+          icon={Palmtree}
           title={t("leave.title")}
           action={
             canRecordLeave && (
-              <Button size="sm" icon={<Palmtree className="size-4" aria-hidden />} onClick={() => setAsking(true)}>
+              <Button size="sm" onClick={() => setAsking(true)}>
                 {isMe ? t("leave.request") : t("leave.record")}
               </Button>
             )
           }
         >
           {policy.annualAllowanceDays > 0 && (
-            <div className="mb-4">
+            <div className="mb-5">
               <div className="mb-1.5 flex items-baseline justify-between text-sm">
                 <span className="text-muted">{t("leave.allowance", { year })}</span>
                 <span className="font-semibold tabular-nums">{t("leave.remaining", { left: Math.max(0, policy.annualAllowanceDays - used), total: policy.annualAllowanceDays })}</span>
               </div>
-              <div className="flex h-2.5 overflow-hidden rounded-full bg-subtle" aria-hidden>
+              <div className="flex h-2.5 overflow-hidden rounded-full bg-line" aria-hidden>
                 <span className="bg-fg" style={{ width: `${Math.min(100, (used / policy.annualAllowanceDays) * 100)}%` }} />
                 <span className="bg-fg/30" style={{ width: `${Math.min(100, (pendingDays / policy.annualAllowanceDays) * 100)}%` }} />
               </div>
@@ -182,9 +189,9 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
           {leave.data.length === 0 ? (
             <p className="text-sm text-muted">{t("leave.none")}</p>
           ) : (
-            <ul className="divide-y divide-line">
+            <ul className="space-y-1">
               {[...leave.data].reverse().slice(0, 8).map((r) => (
-                <li key={r.id} className="flex items-center gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
+                <li key={r.id} className="flex items-center gap-3 rounded-xl bg-surface px-3 py-2.5 text-sm">
                   <span className="min-w-0 flex-1">
                     <span className="block font-medium">
                       {t(`leave.types.${r.type}`)} · {fmt.date(r.startDate)}
@@ -213,14 +220,29 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
               ))}
             </ul>
           )}
-        </Card>
+        </Panel>
+
+        {/* schedule */}
+        <Panel icon={Clock} title={t("team.schedule")}>
+          <ul className="grid gap-1 sm:grid-cols-2">
+            {WEEKDAYS.map((d) => {
+              const ranges = m.schedule?.[d] ?? [];
+              return (
+                <li key={d} className={cx("flex items-center justify-between rounded-xl px-3 py-2.5 text-sm", ranges.length ? "bg-surface" : "text-muted")}>
+                  <span className="font-medium">{t(`weekdays.${d}`)}</span>
+                  <span className="tabular-nums">{ranges.length ? ranges.map((r) => `${r.start}–${r.end}`).join(", ") : t("profile.off")}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Panel>
 
         {/* access */}
-        <Card title={isMe ? t("profile.myAccess") : t("profile.access")}>
-          <ul className="grid gap-2 text-sm">
+        <Panel icon={ShieldCheck} title={isMe ? t("profile.myAccess") : t("profile.access")}>
+          <ul className="grid gap-1 sm:grid-cols-2">
             {AREAS.map((a) => (
-              <li key={a.section} className="flex items-center justify-between gap-2">
-                <span className={theirPerms[a.section] === "none" ? "text-muted" : ""}>{t(`team.areas.${a.section}`)}</span>
+              <li key={a.section} className="flex items-center justify-between gap-2 rounded-xl bg-surface px-3 py-2.5 text-sm">
+                <span className={theirPerms[a.section] === "none" ? "text-muted" : "font-medium"}>{t(`team.areas.${a.section}`)}</span>
                 <Badge tone={theirPerms[a.section] === "edit" ? "green" : theirPerms[a.section] === "none" ? "gray" : "blue"}>
                   {t(`team.levels.${a.section === "bookings" && theirPerms[a.section] === "own" ? "ownBookings" : theirPerms[a.section]}`)}
                 </Badge>
@@ -228,37 +250,31 @@ function ProfileView({ m, isMe, fromTeam }: { m: WithId<MemberDoc>; isMe: boolea
             ))}
           </ul>
           {isMe && m.roleId !== "owner" && <p className="mt-4 text-xs text-muted">{t("profile.accessHint")}</p>}
-        </Card>
-
-        {/* upcoming jobs */}
-        {seeBookings && (
-          <Card title={t("profile.upcoming")}>
-            {upcoming.length === 0 ? (
-              <p className="text-sm text-muted">{t("profile.noUpcoming")}</p>
-            ) : (
-              <ol className="divide-y divide-line">
-                {upcoming.slice(0, 8).map((b) => (
-                  <li key={b.id} className="flex items-center gap-3 py-2.5 text-sm first:pt-0 last:pb-0">
-                    <CalendarClock className="size-4 shrink-0 text-muted" aria-hidden />
-                    <span className="w-28 shrink-0 tabular-nums text-muted">
-                      {fmt.date(b.date, "short")} {fmt.time(b.startMin)}
-                    </span>
-                    <span className="min-w-0 flex-1 truncate font-medium">
-                      {b.dog.name} · {b.service.name}
-                    </span>
-                    <StatusBadge status={b.status} />
-                  </li>
-                ))}
-              </ol>
-            )}
-          </Card>
-        )}
+        </Panel>
       </div>
 
       {editing && <EditProfile m={m} onClose={() => setEditing(false)} />}
       {editingAccess && <MemberDialog m={m} roles={roles.data} onClose={() => setEditingAccess(false)} />}
       {asking && <LeaveDialog member={m} onClose={() => setAsking(false)} />}
-    </>
+    </div>
+  );
+}
+
+/** One block per function on the profile: a soft panel with an icon and title, no divider lines. */
+function Panel({ icon: Icon, title, action, children }: { icon: LucideIcon; title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="rounded-3xl bg-subtle p-5 sm:p-6">
+      <header className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2.5 text-[1.05rem] font-semibold tracking-tight">
+          <span className="grid size-8 place-items-center rounded-xl bg-surface">
+            <Icon className="size-4" aria-hidden />
+          </span>
+          {title}
+        </h2>
+        {action}
+      </header>
+      {children}
+    </section>
   );
 }
 
