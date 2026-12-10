@@ -15,6 +15,8 @@ import {
   Palmtree,
   ReceiptText,
   Settings as SettingsIcon,
+  Pill,
+  Syringe,
   Tags,
   UserRound,
   Users,
@@ -86,6 +88,8 @@ export function ConsoleLayout() {
       { to: "/console/calendar", label: t("nav.calendar"), icon: CalendarRange, section: "bookings" },
       { to: "/console/bookings", label: t("nav.bookings"), icon: CalendarDays, section: "bookings", badge: pending.data.length },
       { to: "/console/clients", label: t("nav.clients"), icon: Users, section: "clients" },
+      { to: "/console/vaccinations", label: t("nav.vaccinations"), icon: Syringe, section: "vaccinations" },
+      { to: "/console/medicines", label: t("nav.medicines"), icon: Pill, section: "vaccinations" },
       { to: "/console/services", label: t("nav.services"), icon: Tags, section: "services" },
       { to: "/console/receipts", label: t("nav.receipts"), icon: ReceiptText, section: "invoices" },
       { to: "/console/team", label: t("nav.team"), icon: UsersRound, section: "team" },
@@ -120,7 +124,7 @@ export function ConsoleLayout() {
       {/* ── Desktop: vertical nav ─────────────────────────────────────── */}
       <aside
         className={cx(
-          "fixed inset-y-0 left-0 z-40 hidden flex-col gap-5 border-r border-line bg-bg px-3.5 py-[18px] transition-[width] duration-200 lg:flex",
+          "fixed inset-y-0 left-0 z-40 hidden flex-col print:hidden gap-5 border-r border-line bg-bg px-3.5 py-[18px] transition-[width] duration-200 lg:flex",
           closed ? "w-[76px]" : "w-[248px]",
         )}
       >
@@ -207,7 +211,7 @@ export function ConsoleLayout() {
       </aside>
 
       {/* ── Phone: top bar ────────────────────────────────────────────── */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-3 border-b border-line bg-bg/90 px-4 py-3 backdrop-blur lg:hidden print:hidden">
         <span className="grid size-8 place-items-center rounded-lg bg-fg text-xs font-bold text-bg">{initials(business.name)}</span>
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{business.name}</span>
         <Link to="/console/profile" className="grid size-8 place-items-center rounded-full text-[0.7rem] font-semibold text-white" style={{ background: member?.color ?? "#64748b" }} aria-label={t("nav.profile")}>
@@ -219,6 +223,7 @@ export function ConsoleLayout() {
         className={cx(
           "px-4 pb-28 pt-6 transition-[margin] duration-200 sm:px-6 lg:pb-16 lg:pt-8",
           closed ? "lg:ml-[76px] lg:px-10" : "lg:ml-[248px] lg:px-10",
+          "print:m-0 print:p-0",
         )}
       >
         <div className="mx-auto max-w-[1200px]">
@@ -227,7 +232,7 @@ export function ConsoleLayout() {
       </main>
 
       {/* ── Phone: bottom bar ─────────────────────────────────────────── */}
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg lg:hidden" aria-label={t("nav.label")}>
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-bg lg:hidden print:hidden" aria-label={t("nav.label")}>
         {primary.map((i) => (
           <NavLink
             key={i.to}

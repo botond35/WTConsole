@@ -1,42 +1,35 @@
 import { addDoc, collection, deleteDoc, doc, orderBy, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
-import { ChevronRight, Dog, Mail, Pencil, Phone, Plus, Search, Users } from "lucide-react";
+import { ChevronRight, Dog, Mail, Pencil, Phone, Plus, Search, Syringe, Users } from "lucide-react";
+import { Link } from "react-router";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   canEdit,
+  canView,
   clientInputSchema,
-  DOG_SEX,
-  dogInputSchema,
+  dogVaxSummary,
+  todayIn,
   paths,
   searchTokens,
   type BookingDoc,
   type ClientDoc,
   type ClientInput,
   type DogDoc,
-  type DogInput,
+  type TreatmentDoc,
+  type VaccinationDoc,
 } from "@wt/shared";
 import { useActiveBusiness } from "../../auth/BusinessProvider.tsx";
 import { StatusBadge } from "../../components/bookings.tsx";
+import { DogModal } from "../../components/DogForm.tsx";
+import { VaxStatusBadge } from "../../components/VaxBook.tsx";
 import { db } from "../../firebase.ts";
 import { useCollection, type WithId } from "../../lib/firestore.ts";
 import { ageInYears, initials, useFmt } from "../../lib/format.ts";
-import { Button, EmptyState, ErrorNote, Modal, PageHeader, SelectField, Spinner, TextAreaField, TextField, Toggle } from "../../ui/index.tsx";
+import { fieldErrors } from "../../lib/formErrors.ts";
+import { Button, EmptyState, ErrorNote, Modal, PageHeader, Spinner, TextAreaField, TextField } from "../../ui/index.tsx";
 
 type Client = WithId<ClientDoc>;
 type DogRow = WithId<DogDoc>;
-
-function zodErrors(issues: { path: PropertyKey[]; message: string }[], t: (k: string) => string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const i of issues) {
-    const k = String(i.path[0] ?? "");
-    out[k] = ["invalid_phone", "microchip_15_digits", "invalid_date"].includes(i.message)
-      ? t(`errors.${i.message}`)
-      : k === "email"
-        ? t("errors.invalid_email")
-        : t("errors.required");
-  }
-  return out;
-}
 
 export function Clients() {
   const { t } = useTranslation();
@@ -105,23 +98,34 @@ export function Clients() {
       )}
 
       {open && (
-        <ClientDetail client={open} dogs={dogsByClient.get(open.id) ?? []} onClose={() => setOpenId(null)} onEdit={() => setEditing(open)} editable={editable} />
+        <ClientDetail client={open} dogs={dogsByClient.get(open.id) ?? []} allDogs={dogs.data} onClose={() => setOpenId(null)} onEdit={() => setEditing(open)} editable={editable} />
       )}
       {editing && <ClientModal client={editing === "new" ? null : editing} onClose={() => setEditing(null)} onCreated={(id) => setOpenId(id)} />}
     </>
   );
 }
 
-function ClientDetail({ client, dogs, onClose, onEdit, editable }: { client: Client; dogs: DogRow[]; onClose: () => void; onEdit: () => void; editable: boolean }) {
+function ClientDetail({ client, dogs, allDogs, onClose, onEdit, editable }: { client: Client; dogs: DogRow[]; allDogs: DogRow[]; onClose: () => void; onEdit: () => void; editable: boolean }) {
   const { t } = useTranslation();
   const fmt = useFmt();
-  const { bizId, perms } = useActiveBusiness();
+  const { bizId, perms, settings } = useActiveBusiness();
   const [dogEditing, setDogEditing] = useState<DogRow | "new" | null>(null);
   const history = useCollection<BookingDoc>(
     perms.bookings === "view" || perms.bookings === "edit" ? query(collection(db, paths.bookings(bizId)), where("clientId", "==", client.id)) : null,
     `client-bookings:${client.id}`,
   );
   const sorted = [...history.data].sort((a, b) => b.startAt.toMillis() - a.startAt.toMillis());
+  const showVax = canView(perms, "vaccinations");
+  const dogIds = dogs.map((d) => d.id).slice(0, 30);
+  const vax = useCollection<VaccinationDoc>(
+    showVax && dogIds.length ? query(collection(db, paths.vaccinations(bizId)), where("dogId", "in", dogIds)) : null,
+    `client-vax:${bizId}:${dogIds.join(",")}`,
+  );
+  const treatments = useCollection<TreatmentDoc>(
+    showVax && dogIds.length ? query(collection(db, paths.treatments(bizId)), where("dogId", "in", dogIds)) : null,
+    `client-treat:${bizId}:${dogIds.join(",")}`,
+  );
+  const today = todayIn(settings.timeZone);
 
   return (
     <>
@@ -166,12 +170,12 @@ function ClientDetail({ client, dogs, onClose, onEdit, editable }: { client: Cli
           {dogs.map((d) => {
             const age = ageInYears(d.birthDate);
             return (
-              <li key={d.id}>
+              <li key={d.id} className="flex items-stretch gap-2">
                 <button
                   type="button"
                   disabled={!canEdit(perms, "dogs")}
                   onClick={() => setDogEditing(d)}
-                  className="flex w-full items-center gap-3 rounded-xl border border-line p-3 text-left"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-line p-3 text-left"
                 >
                   <Dog className="size-5 text-(--accent)" aria-hidden />
                   <span className="min-w-0 flex-1">
@@ -184,6 +188,17 @@ function ClientDetail({ client, dogs, onClose, onEdit, editable }: { client: Cli
                     {d.notes && <span className="mt-1 block text-xs text-muted">{d.notes}</span>}
                   </span>
                 </button>
+                {showVax && (
+                  <Link
+                    to={`/console/vaccinations/${d.id}`}
+                    className="flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-line px-3 text-xs font-medium hover:bg-subtle"
+                  >
+                    <span className="flex items-center gap-1">
+                      <Syringe className="size-3.5" aria-hidden /> {t("vax.book")}
+                    </span>
+                    <VaxStatusBadge status={dogVaxSummary(vax.data.filter((v) => v.dogId === d.id), treatments.data.filter((x) => x.dogId === d.id), today).status} />
+                  </Link>
+                )}
               </li>
             );
           })}
@@ -211,7 +226,7 @@ function ClientDetail({ client, dogs, onClose, onEdit, editable }: { client: Cli
       )}
 
     </Modal>
-    {dogEditing && <DogModal clientId={client.id} dog={dogEditing === "new" ? null : dogEditing} onClose={() => setDogEditing(null)} />}
+    {dogEditing && <DogModal clientId={client.id} dog={dogEditing === "new" ? null : dogEditing} allDogs={allDogs} onClose={() => setDogEditing(null)} />}
     </>
   );
 }
@@ -230,7 +245,7 @@ function ClientModal({ client, onClose, onCreated }: { client: Client | null; on
   async function save() {
     const r = clientInputSchema.safeParse(v);
     if (!r.success) {
-      setErrors(zodErrors(r.error.issues, t));
+      setErrors(fieldErrors(r.error.issues));
       return;
     }
     setBusy(true);
@@ -285,106 +300,6 @@ function ClientModal({ client, onClose, onCreated }: { client: Client | null; on
       <TextField label={t("clients.address")} value={v.address} onChange={(e) => set({ address: e.target.value })} optional />
       <TextAreaField label={t("clients.notes")} value={v.notes} onChange={(e) => set({ notes: e.target.value })} optional />
       {failed && <ErrorNote>{t("common.error")}</ErrorNote>}
-    </Modal>
-  );
-}
-
-const blankDog = (clientId: string): DogInput => ({
-  clientId,
-  name: "",
-  breed: "",
-  sex: "unknown",
-  birthDate: "",
-  weightKg: null,
-  microchip: "",
-  neutered: false,
-  notes: "",
-  status: "active",
-});
-
-function DogModal({ clientId, dog, onClose }: { clientId: string; dog: DogRow | null; onClose: () => void }) {
-  const { t } = useTranslation();
-  const { bizId, perms } = useActiveBusiness();
-  const [v, setV] = useState<DogInput>(() => (dog ? { ...blankDog(clientId), ...dog } : blankDog(clientId)));
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
-  const set = (p: Partial<DogInput>) => setV({ ...v, ...p });
-
-  async function save() {
-    const r = dogInputSchema.safeParse(v);
-    if (!r.success) {
-      setErrors(zodErrors(r.error.issues, t));
-      return;
-    }
-    setBusy(true);
-    try {
-      if (dog) await updateDoc(doc(db, paths.dog(bizId, dog.id)), { ...r.data, updatedAt: serverTimestamp() });
-      else await addDoc(collection(db, paths.dogs(bizId)), { ...r.data, photoUrl: "", createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
-      onClose();
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove() {
-    if (!dog || !confirm(t("common.confirmDelete"))) return;
-    await deleteDoc(doc(db, paths.dog(bizId, dog.id)));
-    onClose();
-  }
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={dog ? t("dogs.edit") : t("dogs.new")}
-      footer={
-        <>
-          {dog && perms.dogs === "edit" && (
-            <Button variant="ghost" className="mr-auto text-red-600" onClick={remove}>
-              {t("common.delete")}
-            </Button>
-          )}
-          <Button variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button onClick={save} loading={busy}>
-            {t("common.save")}
-          </Button>
-        </>
-      }
-    >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <TextField label={t("dogs.name")} value={v.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} autoFocus />
-        <TextField label={t("dogs.breed")} value={v.breed} onChange={(e) => set({ breed: e.target.value })} optional />
-        <SelectField
-          label={t("dogs.sex")}
-          value={v.sex}
-          onChange={(e) => set({ sex: e.target.value as DogInput["sex"] })}
-          options={DOG_SEX.map((s) => ({ value: s, label: t(`dogs.sexes.${s}`) }))}
-        />
-        <TextField label={t("dogs.birthDate")} type="date" value={v.birthDate} onChange={(e) => set({ birthDate: e.target.value })} error={errors.birthDate} optional />
-        <TextField
-          label={t("dogs.weight")}
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step={0.1}
-          value={v.weightKg ?? ""}
-          onChange={(e) => set({ weightKg: e.target.value === "" ? null : Number(e.target.value) })}
-          optional
-        />
-        <TextField
-          label={t("dogs.microchip")}
-          inputMode="numeric"
-          maxLength={15}
-          value={v.microchip}
-          onChange={(e) => set({ microchip: e.target.value.replace(/\D/g, "") })}
-          error={errors.microchip}
-          optional
-        />
-      </div>
-      <Toggle checked={v.neutered} onChange={(neutered) => set({ neutered })} label={t("dogs.neutered")} />
-      <TextAreaField label={t("dogs.notes")} value={v.notes} onChange={(e) => set({ notes: e.target.value })} optional />
     </Modal>
   );
 }

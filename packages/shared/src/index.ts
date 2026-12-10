@@ -6,3 +6,6 @@ export * from "./permissions.ts";
 export * from "./schemas.ts";
 export * from "./slots.ts";
 export * from "./slug.ts";
+export * from "./vaccinations.ts";
+export * from "./medicines.ts";
+export * from "./billing.ts";

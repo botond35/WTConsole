@@ -1,0 +1,11 @@
+# Copy to .dev.vars for `npm run dev` (wrangler dev). Talks to the local emulators.
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080
+FIREBASE_PROJECT_ID=demo-wtconsole
+INSECURE_EMULATOR_AUTH=true
+APP_ORIGINS=http://localhost:5173
+APP_URL=http://localhost:5173
+WORKER_URL=http://localhost:8787
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+STRIPE_CONNECT_WEBHOOK_SECRET=whsec_xxx
+SECRETS_KEY=REPLACE_WITH_openssl_rand_-base64_32

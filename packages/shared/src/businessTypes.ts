@@ -42,11 +42,12 @@ export interface BusinessTypeConfig {
   /** i18n key suffixes: t(`terms.${terms.client}`) */
   terms: { client: string; clients: string; booking: string; bookings: string; service: string; services: string };
   /** Block order of the public page template. */
-  pageLayout: PageBlockType[];
+  pageLayout: TemplateBlockType[];
   starterServices: StarterService[];
 }
 
-export type PageBlockType = "hero" | "about" | "services" | "booking" | "gallery" | "team" | "adoption" | "contact";
+/** Blocks a business-type template may start with (every block type is PageBlockType in schemas.ts). */
+export type TemplateBlockType = "hero" | "about" | "services" | "booking" | "gallery" | "team" | "adoption" | "contact";
 
 const base: Modules = {
   bookings: true,

@@ -190,6 +190,8 @@ function BlockFields({ block: b, onChange, bizId }: { block: PageBlock; onChange
         </div>
       );
     default:
+      // blocks without a title (e.g. image) have no fields here yet
+      if (!("title" in b)) return null;
       return <TextField label={t("page.sectionTitle")} value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value } as PageBlock)} />;
   }
 }

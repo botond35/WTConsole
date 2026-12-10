@@ -1,4 +1,6 @@
 /** Hungarian (default). en.ts must have exactly the same keys (type-checked). */
+import { medicinesHu, vaxHu } from "./vax.ts";
+
 const hu = {
   common: {
     save: "Mentés",
@@ -29,6 +31,8 @@ const hu = {
   },
   brand: { name: "WalkTogether", console: "WalkTogether Console", tagline: "Minden, ami egy kutyás vállalkozásnak kell" },
   nav: {
+    vaccinations: "Oltási könyv",
+    medicines: "Készítmények",
     dashboard: "Áttekintés",
     bookings: "Foglalások",
     clients: "Ügyfelek",
@@ -270,7 +274,19 @@ const hu = {
     birthDate: "Születési dátum",
     weight: "Testsúly (kg)",
     microchip: "Chipszám (15 számjegy)",
+    microchipHint: "A transzponder 15 jegyű száma, magyar chipnél 348-cal kezdődik.",
     neutered: "Ivartalanított",
+    neuteredDate: "Ivartalanítás dátuma",
+    breedType: "Fajta jellege",
+    breedTypeUnknown: "Nincs megadva",
+    color: "Szín",
+    markings: "Különös ismertetőjegyek",
+    markingsHint: "pl. fehér folt a mellkason, csonkolt farok",
+    chipDate: "Beültetés dátuma",
+    chipLocation: "Beültetés helye",
+    chipLocationPlaceholder: "pl. bal nyakoldal",
+    passportNo: "EU kisállatútlevél száma",
+    groups: { basics: "Alapadatok", looks: "Külső", id: "Azonosítás", health: "Egészség és megjegyzés" },
     notes: "Megjegyzés (allergia, viselkedés…)",
     age: "{{years}} éves",
   },
@@ -349,6 +365,16 @@ const hu = {
     addRange: "Sáv",
     appearance: "Megjelenés és nyelv",
     account: "Fiók",
+    subtitle: "A vállalkozásod adatai, az online foglalás és a saját fiókod.",
+    onThisPage: "Beállítások részei",
+    businessHint: "Ez jelenik meg a nyilvános oldaladon, a nyugtákon és az oltási könyvben.",
+    bookingHint: "Mikor és mennyivel előre foglalhatnak nálad az ügyfelek.",
+    appearanceHint: "Téma és nyelv ezen az eszközön.",
+    accountHint: "A bejelentkezett felhasználó.",
+    acceptingBookingsHint: "Kikapcsolva a nyilvános oldalon nem lehet időpontot foglalni.",
+    hoursInvalid: "Van hibás nyitvatartási sáv: a vége legyen később, mint az eleje.",
+    signedInAs: "Bejelentkezve mint",
+    readOnly: "Ezeket a beállításokat csak a tulajdonos módosíthatja.",
   },
   public: {
     book: "Időpontfoglalás",
@@ -612,12 +638,19 @@ const hu = {
     required: "Kötelező mező",
     invalid_email: "Érvénytelen e-mail-cím",
     invalid_phone: "Érvénytelen telefonszám",
-    microchip_15_digits: "15 számjegy",
+    microchip_15_digits: "Pontosan 15 számjegy kell",
+    microchip_prefix: "Érvénytelen chipszám (000 vagy 999 kezdetű)",
+    invalid_passport: "Formátum: országkód + sorszám, pl. HU0123456",
+    neutered_date_without_neutered: "Csak ivartalanított kutyánál adható meg",
+    chip_date_without_chip: "Előbb add meg a chipszámot",
+    before_birth: "Nem lehet a születés előtt",
     invalid_date: "Érvénytelen dátum",
     tooLong: "Túl hosszú",
     number: "Adj meg egy számot",
   },
   notFound: { title: "Az oldal nem található", home: "Vissza a kezdőlapra" },
+  vax: vaxHu,
+  medicines: medicinesHu,
 };
 
 export default hu;

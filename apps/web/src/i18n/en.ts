@@ -1,4 +1,5 @@
 import type { Dictionary } from "./hu.ts";
+import { medicinesEn, vaxEn } from "./vax.ts";
 
 const en: Dictionary = {
   common: {
@@ -30,6 +31,8 @@ const en: Dictionary = {
   },
   brand: { name: "WalkTogether", console: "WalkTogether Console", tagline: "Everything a dog business needs" },
   nav: {
+    vaccinations: "Vaccination book",
+    medicines: "Products",
     dashboard: "Overview",
     bookings: "Bookings",
     clients: "Clients",
@@ -271,7 +274,19 @@ const en: Dictionary = {
     birthDate: "Date of birth",
     weight: "Weight (kg)",
     microchip: "Microchip (15 digits)",
+    microchipHint: "The transponder's 15-digit number; Hungarian chips start with 348.",
     neutered: "Neutered",
+    neuteredDate: "Neutered on",
+    breedType: "Breed type",
+    breedTypeUnknown: "Not set",
+    color: "Colour",
+    markings: "Distinguishing marks",
+    markingsHint: "e.g. white patch on the chest, docked tail",
+    chipDate: "Implanted on",
+    chipLocation: "Implant site",
+    chipLocationPlaceholder: "e.g. left side of the neck",
+    passportNo: "EU pet passport number",
+    groups: { basics: "Basics", looks: "Appearance", id: "Identification", health: "Health and notes" },
     notes: "Notes (allergies, behaviour…)",
     age: "{{years}} yrs",
   },
@@ -350,6 +365,16 @@ const en: Dictionary = {
     addRange: "Range",
     appearance: "Appearance and language",
     account: "Account",
+    subtitle: "Your business details, online booking and your own account.",
+    onThisPage: "Settings sections",
+    businessHint: "Shown on your public page, on receipts and in the vaccination book.",
+    bookingHint: "When and how far ahead clients can book with you.",
+    appearanceHint: "Theme and language on this device.",
+    accountHint: "The signed-in user.",
+    acceptingBookingsHint: "When off, nobody can book on your public page.",
+    hoursInvalid: "An opening-hours range is wrong: its end must be after its start.",
+    signedInAs: "Signed in as",
+    readOnly: "Only the owner can change these settings.",
   },
   public: {
     book: "Book now",
@@ -613,12 +638,19 @@ const en: Dictionary = {
     required: "Required",
     invalid_email: "Invalid email",
     invalid_phone: "Invalid phone number",
-    microchip_15_digits: "15 digits",
+    microchip_15_digits: "Exactly 15 digits needed",
+    microchip_prefix: "Invalid chip number (starts with 000 or 999)",
+    invalid_passport: "Format: country code + number, e.g. HU0123456",
+    neutered_date_without_neutered: "Only for a neutered dog",
+    chip_date_without_chip: "Enter the chip number first",
+    before_birth: "Cannot be before the date of birth",
     invalid_date: "Invalid date",
     tooLong: "Too long",
     number: "Enter a number",
   },
   notFound: { title: "Page not found", home: "Back to home" },
+  vax: vaxEn,
+  medicines: medicinesEn,
 };
 
 export default en;

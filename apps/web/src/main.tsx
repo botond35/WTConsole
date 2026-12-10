@@ -33,6 +33,11 @@ const Calendar = load(() => import("./routes/console/Calendar.tsx"), "Calendar")
 const Team = load(() => import("./routes/console/Team.tsx"), "Team");
 const Profile = load(() => import("./routes/console/Profile.tsx"), "Profile");
 const Leave = load(() => import("./routes/console/Leave.tsx"), "Leave");
+const Vaccinations = load(() => import("./routes/console/Vaccinations.tsx"), "Vaccinations");
+const VaccinationBook = load(() => import("./routes/console/Vaccinations.tsx"), "VaccinationBook");
+const Medicines = load(() => import("./routes/console/Medicines.tsx"), "Medicines");
+const VaxShare = load(() => import("./routes/public/VaxShare.tsx"), "VaxShare");
+const ChipLookup = load(() => import("./routes/public/ChipLookup.tsx"), "ChipLookup");
 
 const s = (node: ReactNode) => <Suspense fallback={<Spinner />}>{node}</Suspense>;
 /** A console page only for people who were given that section. */
@@ -60,6 +65,9 @@ const router = createBrowserRouter([
       { path: "calendar", element: only("bookings", <Calendar />) },
       { path: "bookings", element: only("bookings", <Bookings />) },
       { path: "clients", element: only("clients", <Clients />) },
+      { path: "vaccinations", element: only("vaccinations", <Vaccinations />) },
+      { path: "medicines", element: only("vaccinations", <Medicines />) },
+      { path: "vaccinations/:dogId", element: only("vaccinations", <VaccinationBook />) },
       { path: "services", element: only("services", <Services />) },
       { path: "receipts", element: only("invoices", <Receipts />) },
       { path: "team", element: only("team", <Team />) },
@@ -70,6 +78,11 @@ const router = createBrowserRouter([
       { path: "settings", element: only("settings", <Settings />) },
     ],
   },
+  // Public read-only vaccination book (share link)
+  { path: "/vax/:token", element: s(<VaxShare />) },
+  // Public microchip lookup (name, species, breed only)
+  { path: "/chip", element: s(<ChipLookup />) },
+  { path: "/chip/:chip", element: s(<ChipLookup />) },
   // Public business page: walktogether.com/<slug>
   { path: "/:slug", element: <BusinessPage /> },
   { path: "*", element: <NotFound /> },

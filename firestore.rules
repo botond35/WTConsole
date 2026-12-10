@@ -309,17 +309,170 @@ service cloud.firestore {
         allow delete: if canEditAll(biz, 'clients');
       }
 
+      // A dog + its health book document (okirat, the `book` map). Fields added
+      // later are optional (dogs created from a booking only have the basics).
       match /dogs/{dogId} {
-        allow read: if canView(biz, 'dogs');
-        allow create, update: if canEdit(biz, 'dogs') && isStr(incoming().name, 1, 60);
-        allow delete: if canEditAll(biz, 'dogs');
-
-        match /vaccinations/{vaxId} {
-          allow read: if canView(biz, 'vaccinations');
-          allow create: if canEdit(biz, 'vaccinations') && incoming().createdBy == me();
-          allow update: if canEdit(biz, 'vaccinations') && incoming().createdBy == existing().createdBy;
-          allow delete: if canEditAll(biz, 'vaccinations');
+        function optDate(v) { return v == '' || isDate(v); }
+        function bookShape(b) {
+          let keys = ['serial', 'issuedAt', 'issuerName', 'issuerLicense', 'clinicName', 'status'];
+          return b is map && b.keys().hasOnly(keys) && b.keys().hasAll(keys)
+            && b.serial is string && b.serial.matches('^[A-Z]{0,3}-?[0-9]{6,10}$')
+            && isDate(b.issuedAt)
+            && isStr(b.issuerName, 1, 100)
+            && b.issuerLicense is string && b.issuerLicense.matches('^[A-Za-z0-9/-]{2,12}$')
+            && isStr(b.clinicName, 0, 120)
+            && b.status in ['draft', 'transcribed', 'vet_verified'];
         }
+        function dogShape() {
+          let d = incoming();
+          return d.keys().hasOnly(['clientId', 'name', 'breed', 'breedType', 'sex', 'birthDate', 'weightKg', 'color', 'markings',
+                                   'microchip', 'chipDate', 'chipLocation', 'passportNo', 'neutered', 'neuteredDate', 'notes',
+                                   'status', 'photoUrl', 'book', 'vaxShareToken', 'ownerChangeId', 'createdAt', 'updatedAt'])
+            && isStr(d.name, 1, 60)
+            && isStr(d.get('breed', ''), 0, 80)
+            && d.get('breedType', '') in ['', 'pedigree', 'breed_type', 'mixed']
+            && d.get('sex', 'unknown') in ['male', 'female', 'unknown']
+            && optDate(d.get('birthDate', ''))
+            && (d.get('weightKg', null) == null || d.weightKg is number)
+            && isStr(d.get('color', ''), 0, 60) && isStr(d.get('markings', ''), 0, 300)
+            && (d.get('microchip', '') == '' || d.microchip.matches('^[0-9]{15}$'))
+            && optDate(d.get('chipDate', '')) && isStr(d.get('chipLocation', ''), 0, 60)
+            && isStr(d.get('passportNo', ''), 0, 20)
+            && d.get('neutered', false) is bool && optDate(d.get('neuteredDate', ''))
+            && (d.get('book', null) == null || bookShape(d.book));
+        }
+        // clientId changes only together with a new ownerChanges entry (see changeOwner).
+        function ownerChangeOk() {
+          return !changed().hasAny(['clientId'])
+            || (incoming().get('ownerChangeId', null) != existing().get('ownerChangeId', null)
+                && getAfter(doc('businesses/' + biz + '/ownerChanges/' + incoming().ownerChangeId)).data.toClientId == incoming().clientId);
+        }
+        allow read: if canView(biz, 'dogs');
+        allow create: if canEdit(biz, 'dogs') && dogShape()
+          && incoming().get('book', null) == null && incoming().get('ownerChangeId', null) == null;
+        allow update: if dogShape() && ownerChangeOk() && (
+          (canEdit(biz, 'dogs') && (!changed().hasAny(['book']) || canEdit(biz, 'vaccinations')))
+          // the health book's editors may record the okirat and the share link without dog rights
+          || (canEdit(biz, 'vaccinations') && changed().hasOnly(['book', 'vaxShareToken', 'updatedAt'])));
+        allow delete: if canEditAll(biz, 'dogs');
+      }
+
+      // ── Owner (tartó) history: append-only ───────────────────────────────
+      match /ownerChanges/{changeId} {
+        function dogPath() { return doc('businesses/' + biz + '/dogs/' + incoming().dogId); }
+        allow read: if canView(biz, 'dogs');
+        allow create: if canEdit(biz, 'dogs')
+          && incoming().keys().hasOnly(['dogId', 'fromClientId', 'toClientId', 'date', 'note', 'createdBy', 'createdAt'])
+          && incoming().keys().hasAll(['dogId', 'fromClientId', 'toClientId', 'date', 'note', 'createdBy', 'createdAt'])
+          && isDate(incoming().date) && isStr(incoming().note, 0, 300)
+          && incoming().createdBy == me() && incoming().createdAt == request.time
+          && get(dogPath()).data.get('clientId', null) == incoming().fromClientId
+          && getAfter(dogPath()).data.ownerChangeId == changeId
+          && exists(doc('businesses/' + biz + '/clients/' + incoming().toClientId));
+        allow update, delete: if false;
+      }
+
+      // ── Health book entries: one doc per vaccination / treatment, dogId on it ──
+      // Every create/update carries the id of an auditLog entry written in the
+      // same batch (see packages/data/src/vaccinations.ts).
+      function auditedEntry(coll, id) {
+        let a = getAfter(doc('businesses/' + biz + '/auditLog/' + incoming().auditId)).data;
+        return isStr(incoming().auditId, 1, 40)
+          && a.actorUid == me() && a.at == request.time
+          && a.refPath == 'businesses/' + biz + '/' + coll + '/' + id;
+      }
+      function entryMeta() {
+        return incoming().updatedBy == me() && incoming().updatedAt == request.time
+          && exists(doc('businesses/' + biz + '/dogs/' + incoming().dogId));
+      }
+      function entryCreate() { return incoming().createdBy == me() && incoming().createdAt == request.time; }
+      function entryUpdate() {
+        return incoming().auditId != existing().auditId
+          && incoming().dogId == existing().dogId
+          && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+      }
+
+      match /vaccinations/{vaxId} {
+        function vaxKeys() {
+          return ['dogId', 'vaccine', 'product', 'manufacturer', 'batchNumber', 'productExpiry', 'date', 'validUntil', 'hologramNo',
+                  'vetName', 'vetLicense', 'notes', 'auditId', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'];
+        }
+        function vaxShape() {
+          let v = incoming();
+          return v.keys().hasOnly(vaxKeys()) && v.keys().hasAll(vaxKeys())
+            && v.vaccine in ['rabies', 'combined', 'dhppi', 'parvo', 'lepto', 'kennel_cough', 'lyme', 'other']
+            && isStr(v.product, 1, 100) && isStr(v.manufacturer, 0, 100) && isStr(v.batchNumber, 1, 60)
+            && isDate(v.date) && isDate(v.validUntil) && v.validUntil > v.date
+            && (v.productExpiry == '' || (isDate(v.productExpiry) && v.productExpiry >= v.date))
+            // the hologram sticker is compulsory for rabies
+            && v.hologramNo is string
+            && (v.hologramNo.matches('^[A-Z0-9-]{5,20}$') || (v.vaccine != 'rabies' && v.hologramNo == ''))
+            && isStr(v.vetName, 1, 100)
+            && v.vetLicense is string && v.vetLicense.matches('^[A-Za-z0-9/-]{2,12}$')
+            && isStr(v.notes, 0, 500);
+        }
+        allow read: if canView(biz, 'vaccinations');
+        allow create: if canEdit(biz, 'vaccinations') && vaxShape() && entryMeta() && auditedEntry('vaccinations', vaxId) && entryCreate();
+        allow update: if canEdit(biz, 'vaccinations') && vaxShape() && entryMeta() && auditedEntry('vaccinations', vaxId) && entryUpdate();
+        allow delete: if canEditAll(biz, 'vaccinations');
+      }
+
+      match /treatments/{treatId} {
+        function treatKeys() {
+          return ['dogId', 'type', 'date', 'product', 'dosage', 'nextDue', 'vetName', 'notes',
+                  'auditId', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'];
+        }
+        function treatShape() {
+          let v = incoming();
+          return v.keys().hasOnly(treatKeys()) && v.keys().hasAll(treatKeys())
+            && v.type in ['deworming', 'ectoparasite', 'surgery', 'screening', 'allergy']
+            && isDate(v.date)
+            && isStr(v.product, 0, 100) && isStr(v.dosage, 0, 80)
+            && (v.nextDue == '' || (isDate(v.nextDue) && v.nextDue > v.date && v.type != 'allergy'))
+            && isStr(v.vetName, 0, 100) && isStr(v.notes, 0, 500);
+        }
+        allow read: if canView(biz, 'vaccinations');
+        allow create: if canEdit(biz, 'vaccinations') && treatShape() && entryMeta() && auditedEntry('treatments', treatId) && entryCreate();
+        allow update: if canEdit(biz, 'vaccinations') && treatShape() && entryMeta() && auditedEntry('treatments', treatId) && entryUpdate();
+        allow delete: if canEditAll(biz, 'vaccinations');
+      }
+
+      // ── Product library: the business's own vaccines / antiparasitics ──────
+      // (see packages/shared/src/medicines.ts). Health book entries keep the
+      // product name as text, so these can be edited or deleted freely.
+      match /medicines/{medicineId} {
+        function medicineShape() {
+          let m = incoming();
+          let keys = ['name', 'manufacturer', 'kind', 'vaccine', 'treatments', 'form', 'ingredients', 'intervalMonths', 'notes',
+                      'createdBy', 'createdAt', 'updatedBy', 'updatedAt'];
+          return m.keys().hasOnly(keys) && m.keys().hasAll(keys)
+            && isStr(m.name, 1, 100) && isStr(m.manufacturer, 0, 100)
+            && m.form in ['injection', 'intranasal', 'tablet', 'chewable', 'liquid', 'spot_on', 'collar', 'spray']
+            && isStr(m.ingredients, 0, 200) && isStr(m.notes, 0, 300)
+            && m.treatments is list && m.treatments.size() <= 2 && m.treatments.hasOnly(['deworming', 'ectoparasite'])
+            && m.intervalMonths is int && m.intervalMonths >= 0 && m.intervalMonths <= 36
+            && ((m.kind == 'vaccine'
+                  && m.vaccine in ['rabies', 'combined', 'dhppi', 'parvo', 'lepto', 'kennel_cough', 'lyme', 'other']
+                  && m.treatments.size() == 0 && m.intervalMonths == 0)
+                || (m.kind == 'treatment' && m.vaccine == '' && m.treatments.size() >= 1))
+            && m.updatedBy == me() && m.updatedAt == request.time;
+        }
+        allow read: if canView(biz, 'vaccinations');
+        allow create: if canEdit(biz, 'vaccinations') && medicineShape()
+          && incoming().createdBy == me() && incoming().createdAt == request.time;
+        allow update: if canEdit(biz, 'vaccinations') && medicineShape()
+          && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+        allow delete: if canEditAll(biz, 'vaccinations');
+      }
+
+      // Built-in products the business hid from the pickers.
+      match /config/medicines {
+        allow read: if canView(biz, 'vaccinations');
+        allow create, update: if canEdit(biz, 'vaccinations')
+          && incoming().keys().hasOnly(['hiddenBuiltins', 'updatedAt'])
+          && incoming().hiddenBuiltins is list && incoming().hiddenBuiltins.size() <= 500
+          && incoming().updatedAt == request.time;
+        allow delete: if false;
       }
 
       // ── Bookings + slot locks (no double-booking) ─────────────────────────
@@ -529,7 +682,7 @@ service cloud.firestore {
       // @reserved-slugs-begin
       function reservedSlugs() {
         return ['about', 'account', 'admin', 'api', 'app', 'assets', 'auth', 'billing', 'blog', 'book',
-                'booking', 'bookings', 'console', 'contact', 'dashboard', 'dev', 'directory', 'docs', 'help',
+                'booking', 'bookings', 'chip', 'console', 'contact', 'dashboard', 'dev', 'directory', 'docs', 'help',
                 'home', 'invite', 'join', 'legal', 'login', 'logout', 'mail', 'new', 'pricing', 'privacy',
                 'public', 'register', 'settings', 'signin', 'signup', 'staging', 'static', 'status', 'support',
                 'terms', 'test', 'vaccination', 'vax', 'walktogether', 'wt', 'www'];
@@ -574,13 +727,70 @@ service cloud.firestore {
       allow delete: if canEditAll(bizId, 'page');
     }
 
-    // ── Vaccination share links (read by unguessable token) ─────────────────
+    // ── Owner's copy of a health book (read by unguessable token) ─────────
+    // Read-only copy of one dog's book. Owner details only if a member who
+    // may see clients chose to include them.
     match /vaccinationShares/{token} {
-      allow get: if resource.data.revoked == false || canView(resource.data.bizId, 'vaccinations');
+      function shareShape() {
+        let s = incoming();
+        return s.keys().hasOnly(['bizId', 'dogId', 'businessName', 'dog', 'book', 'owner', 'vaccinations', 'treatments',
+                                 'revoked', 'expiresAt', 'createdBy', 'updatedAt'])
+          && s.keys().hasAll(['bizId', 'dogId', 'businessName', 'dog', 'book', 'owner', 'vaccinations', 'treatments',
+                              'revoked', 'createdBy', 'updatedAt'])
+          && s.dog is map && s.dog.keys().hasOnly(['name', 'breed', 'breedType', 'sex', 'birthDate', 'color', 'markings', 'microchip',
+                                                   'chipDate', 'chipLocation', 'passportNo', 'neutered', 'neuteredDate'])
+          && (s.book == null || s.book is map)
+          && (s.owner == null || (s.owner is map && s.owner.keys().hasOnly(['name', 'address', 'phone', 'email'])))
+          && s.vaccinations is list && s.vaccinations.size() <= 300
+          && s.treatments is list && s.treatments.size() <= 300
+          && s.revoked is bool && s.updatedAt == request.time
+          && (!('expiresAt' in s) || s.expiresAt == null || s.expiresAt is timestamp);
+      }
+      function ownerOk(s) { return s.owner == null || canView(s.bizId, 'clients'); }
+      // A newly set expiry must be in the future; an unchanged (even past) one is left alone.
+      function expiryOk(s) { return !('expiresAt' in s) || s.expiresAt == null || s.expiresAt > request.time; }
+      function live(s) { return s.revoked == false && (!('expiresAt' in s) || s.expiresAt == null || s.expiresAt > request.time); }
+      function dogAfter(s) { return getAfter(doc('businesses/' + s.bizId + '/dogs/' + s.dogId)).data; }
+
+      allow get: if live(resource.data) || canView(resource.data.bizId, 'vaccinations');
       allow list: if false;
-      allow create: if token.size() >= 22 && canEdit(incoming().bizId, 'vaccinations') && incoming().revoked == false;
-      allow update: if canEdit(existing().bizId, 'vaccinations') && incoming().bizId == existing().bizId;
+      allow create: if token.size() >= 22 && shareShape()
+        && canEdit(incoming().bizId, 'vaccinations')
+        && incoming().revoked == false && incoming().createdBy == me()
+        && expiryOk(incoming()) && ownerOk(incoming())
+        && dogAfter(incoming()).vaxShareToken == token;
+      allow update: if shareShape()
+        && canEdit(existing().bizId, 'vaccinations')
+        && existing().revoked == false
+        && incoming().bizId == existing().bizId && incoming().dogId == existing().dogId
+        && incoming().createdBy == existing().createdBy
+        && (!changed().hasAny(['expiresAt']) || expiryOk(incoming()))
+        && (!changed().hasAny(['owner']) || ownerOk(incoming()));
       allow delete: if false;
+    }
+
+    // ── Public microchip lookup (PetVetData-style) ────────────────────────
+    // Answers "is this chip registered?" with the dog's name, species and
+    // breed only. One entry per chip; the business that listed it keeps it.
+    match /chipRegistry/{chip} {
+      function regShape() {
+        let r = incoming();
+        let d = getAfter(doc('businesses/' + r.bizId + '/dogs/' + r.dogId)).data;
+        return r.keys().hasOnly(['bizId', 'dogId', 'name', 'species', 'breed', 'registeredAt'])
+          && r.keys().hasAll(['bizId', 'dogId', 'name', 'species', 'breed', 'registeredAt'])
+          && r.species == 'dog'
+          && d.microchip == chip && d.name == r.name && d.get('breed', '') == r.breed;
+      }
+      function regDogPath() { return doc('businesses/' + existing().bizId + '/dogs/' + existing().dogId); }
+
+      allow get: if true;
+      allow list: if false;
+      allow create: if chip.matches('^[0-9]{15}$') && regShape()
+        && canEdit(incoming().bizId, 'dogs') && incoming().registeredAt == request.time;
+      allow update: if regShape() && canEdit(existing().bizId, 'dogs')
+        && incoming().bizId == existing().bizId && incoming().registeredAt == existing().registeredAt;
+      allow delete: if canEdit(existing().bizId, 'dogs')
+        && (!existsAfter(regDogPath()) || getAfter(regDogPath()).data.get('microchip', '') != chip);
     }
   }
 }

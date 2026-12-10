@@ -1,0 +1,21 @@
+{
+  "name": "@wt/billing-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker: Stripe (WT subscriptions, client payments via Connect, webhooks) and Sz\u00e1ml\u00e1zz.hu tax invoices. Holds every billing secret; the browser never does.",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@wt/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

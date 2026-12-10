@@ -9,8 +9,10 @@
 import { z } from "zod";
 import { BUSINESS_TYPES, SERVICE_CATEGORIES, type BusinessType, type Modules } from "./businessTypes.ts";
 import { isIsoDate, WEEKDAYS } from "./format.ts";
+import type { BookingPayment, ReceiptInvoice, ReceiptOnline } from "./billing.ts";
 import type { LeaveStatus, LeaveType } from "./leave.ts";
 import type { Permissions } from "./permissions.ts";
+import { BREED_TYPES, checkMicrochip, normalizeSerial, PASSPORT_RE, type BookInfo } from "./vaccinations.ts";
 import { MAX_CELLS, SLOT_STEPS, type OpeningHours } from "./slots.ts";
 
 /** Firestore Timestamp, kept structural so this package has no Firebase dependency. */
@@ -158,6 +160,8 @@ export interface BookingSettingsDoc extends BookingSettingsInput {
   timeZone: string;
   locale: string;
   currency: string;
+  /** Visitors may pay online right after booking (needs Stripe connected + a paid plan; the worker re-checks). */
+  onlinePayments?: boolean;
 }
 
 /* ── Services ────────────────────────────────────────────────────────── */
@@ -203,24 +207,90 @@ export interface ClientDoc extends ClientInput {
 export const DOG_SEX = ["male", "female", "unknown"] as const;
 export const DOG_STATUS = ["active", "in_care", "adoptable", "adopted", "deceased"] as const;
 
-export const dogInputSchema = z.object({
-  clientId: z.string().nullable(),
-  name: requiredText(60),
-  breed: trimmed(80),
-  sex: z.enum(DOG_SEX),
-  birthDate: z.union([z.literal(""), isoDate]),
-  weightKg: z.number().min(0).max(150).nullable(),
-  microchip: z.union([z.literal(""), z.string().regex(/^\d{15}$/, "microchip_15_digits")]),
-  neutered: z.boolean(),
-  notes: trimmed(2000),
-  status: z.enum(DOG_STATUS),
-});
-export type DogInput = z.infer<typeof dogInputSchema>;
+const optDate = z.union([z.literal(""), isoDate]);
+
+/**
+ * A dog, with what the health book's first page asks for (164/2008 FVM):
+ * breed and its kind, sex and neutering, colour and markings, transponder.
+ * Species is always "eb" (dog) in this app.
+ */
+export const dogInputSchema = z
+  .object({
+    clientId: z.string().nullable(),
+    name: requiredText(60),
+    breed: trimmed(80),
+    breedType: z.union([z.literal(""), z.enum(BREED_TYPES)]),
+    sex: z.enum(DOG_SEX),
+    birthDate: optDate,
+    weightKg: z.number().min(0).max(150).nullable(),
+    color: trimmed(60),
+    /** Különös ismertetőjegyek. */
+    markings: trimmed(300),
+    microchip: z
+      .string()
+      .transform((s) => s.replace(/\D/g, ""))
+      .superRefine((s, ctx) => {
+        const c = s ? checkMicrochip(s) : null;
+        if (c && !c.ok) ctx.addIssue({ code: "custom", message: c.reason });
+      }),
+    chipDate: optDate,
+    /** Where on the body the transponder was implanted. */
+    chipLocation: trimmed(60),
+    passportNo: z
+      .string()
+      .transform(normalizeSerial)
+      .pipe(z.union([z.literal(""), z.string().regex(PASSPORT_RE, "invalid_passport")])),
+    neutered: z.boolean(),
+    neuteredDate: optDate,
+    notes: trimmed(2000),
+    status: z.enum(DOG_STATUS),
+  })
+  .superRefine((d, ctx) => {
+    const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
+    if (d.neuteredDate && !d.neutered) issue("neuteredDate", "neutered_date_without_neutered");
+    if (d.chipDate && !d.microchip) issue("chipDate", "chip_date_without_chip");
+    if (d.birthDate) {
+      if (d.chipDate && d.chipDate < d.birthDate) issue("chipDate", "before_birth");
+      if (d.neuteredDate && d.neuteredDate < d.birthDate) issue("neuteredDate", "before_birth");
+    }
+  });
+export type DogInput = z.output<typeof dogInputSchema>;
 
 export interface DogDoc extends DogInput {
   photoUrl: string;
+  /** The health book document itself (okirat); null until recorded. */
+  book?: BookInfo | null;
+  /** Active owner's share link of the book (vaccinationShares/{token}). */
+  vaxShareToken?: string | null;
+  /** Latest ownerChanges entry; the rules require a new one whenever clientId changes. */
+  ownerChangeId?: string | null;
   createdAt: TimestampLike;
   updatedAt: TimestampLike;
+}
+
+/** Fill fields added after a dog was first saved (e.g. dogs created from a booking). */
+export function withDogDefaults<T extends Partial<DogDoc>>(d: T): T & DogInput & { book: BookInfo | null } {
+  return {
+    clientId: null,
+    name: "",
+    breed: "",
+    breedType: "",
+    sex: "unknown",
+    birthDate: "",
+    weightKg: null,
+    color: "",
+    markings: "",
+    microchip: "",
+    chipDate: "",
+    chipLocation: "",
+    passportNo: "",
+    neutered: false,
+    neuteredDate: "",
+    notes: "",
+    status: "active",
+    ...d,
+    book: d.book ?? null,
+  } as T & DogInput & { book: BookInfo | null };
 }
 
 /* ── Bookings ────────────────────────────────────────────────────────── */
@@ -265,6 +335,8 @@ export interface BookingDoc {
   decidedBy: string | null;
   decidedAt: TimestampLike | null;
   emailLog: Partial<Record<"created" | "confirmed" | "cancelled", TimestampLike>>;
+  /** Set by the billing worker when the client paid online. */
+  payment?: BookingPayment;
 }
 
 export interface SlotLockDoc {
@@ -277,9 +349,11 @@ export interface SlotLockDoc {
 
 export const BOOKING_MAX_CELLS = MAX_CELLS;
 
-/* ── Receipts (release 1; tax invoices via a provider later, see PLAN D3) ── */
+/* ── Receipts; a receipt can become a tax invoice through Számlázz.hu (billing.ts) ── */
 
+/** Methods a person can pick by hand. "online" is set only by the billing worker (Stripe). */
 export const PAYMENT_METHODS = ["cash", "card", "transfer", "other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number] | "online";
 
 export const receiptLineSchema = z.object({
   name: requiredText(120),
@@ -306,9 +380,13 @@ export interface ReceiptDoc extends ReceiptInput {
   currency: string;
   status: "issued" | "paid" | "void";
   paidAt: TimestampLike | null;
-  paymentMethod: (typeof PAYMENT_METHODS)[number] | null;
+  paymentMethod: PaymentMethod | null;
   createdBy: string;
   createdAt: TimestampLike;
+  /** Tax invoice issued from this receipt (billing worker). */
+  invoice?: ReceiptInvoice;
+  /** Online pay link (billing worker). */
+  online?: ReceiptOnline;
 }
 
 export function receiptTotal(lines: { qty: number; unitAmount: number }[]): number {
@@ -321,26 +399,76 @@ export function receiptNumber(year: number, seq: number, prefix = "WT"): string 
 
 /* ── Public page: pages/{slug} ───────────────────────────────────────── */
 
+export const BLOCK_STYLES = ["plain", "tinted", "accent", "dark"] as const;
+export const BLOCK_ALIGNS = ["left", "center"] as const;
+
+/** Fields every block may carry: a stable id (editor key) and a look. */
+const blockBase = {
+  id: z.string().max(40).optional(),
+  style: z.enum(BLOCK_STYLES).optional(),
+  align: z.enum(BLOCK_ALIGNS).optional(),
+};
+const url = trimmed(1000);
+
 export const pageBlockSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("hero"), title: requiredText(120), subtitle: trimmed(300), imageUrl: trimmed(1000), ctaLabel: trimmed(40) }),
-  z.object({ type: z.literal("about"), title: trimmed(120), body: trimmed(4000) }),
-  z.object({ type: z.literal("services"), title: trimmed(120) }),
-  z.object({ type: z.literal("booking"), title: trimmed(120) }),
-  z.object({ type: z.literal("gallery"), title: trimmed(120), images: z.array(trimmed(1000)).max(24) }),
+  z.object({ ...blockBase, type: z.literal("hero"), title: requiredText(120), subtitle: trimmed(300), imageUrl: url, ctaLabel: trimmed(40) }),
+  z.object({ ...blockBase, type: z.literal("about"), title: trimmed(120), body: trimmed(4000) }),
+  z.object({ ...blockBase, type: z.literal("services"), title: trimmed(120) }),
+  z.object({ ...blockBase, type: z.literal("booking"), title: trimmed(120) }),
+  z.object({ ...blockBase, type: z.literal("gallery"), title: trimmed(120), images: z.array(url).max(24) }),
   z.object({
+    ...blockBase,
     type: z.literal("team"),
     title: trimmed(120),
-    people: z.array(z.object({ name: requiredText(80), role: trimmed(80), photoUrl: trimmed(1000) })).max(30),
+    people: z.array(z.object({ name: requiredText(80), role: trimmed(80), photoUrl: url })).max(30),
   }),
-  z.object({ type: z.literal("adoption"), title: trimmed(120) }),
-  z.object({ type: z.literal("contact"), title: trimmed(120), showMap: z.boolean() }),
+  z.object({ ...blockBase, type: z.literal("adoption"), title: trimmed(120) }),
+  z.object({ ...blockBase, type: z.literal("contact"), title: trimmed(120), showMap: z.boolean() }),
+  // Free-form blocks (the editor lets owners add as many as they like)
+  z.object({ ...blockBase, type: z.literal("text"), title: trimmed(120), body: trimmed(6000) }),
+  z.object({ ...blockBase, type: z.literal("image"), imageUrl: url, caption: trimmed(200), wide: z.boolean() }),
+  z.object({
+    ...blockBase,
+    type: z.literal("cta"),
+    title: trimmed(120),
+    body: trimmed(600),
+    buttonLabel: trimmed(40),
+    /** "booking" scrolls to the booking section; otherwise a URL (https:, mailto:, tel:). */
+    target: trimmed(1000),
+  }),
+  z.object({ ...blockBase, type: z.literal("faq"), title: trimmed(120), items: z.array(z.object({ q: trimmed(200), a: trimmed(2000) })).max(30) }),
+  z.object({
+    ...blockBase,
+    type: z.literal("testimonials"),
+    title: trimmed(120),
+    items: z.array(z.object({ quote: trimmed(600), author: trimmed(80) })).max(20),
+  }),
+  z.object({ ...blockBase, type: z.literal("hours"), title: trimmed(120) }),
+  z.object({ ...blockBase, type: z.literal("links"), title: trimmed(120), items: z.array(z.object({ label: trimmed(60), url })).max(12) }),
 ]);
 export type PageBlock = z.infer<typeof pageBlockSchema>;
+export type PageBlockType = PageBlock["type"];
+export const MAX_PAGE_BLOCKS = 40;
+
+/** Only links that cannot run script: http(s), mailto, tel, or an in-page anchor. */
+export function safeUrl(u: string): string | null {
+  const v = u.trim();
+  if (/^#[\w-]+$/.test(v)) return v;
+  try {
+    const parsed = new URL(v);
+    return ["https:", "http:", "mailto:", "tel:"].includes(parsed.protocol) ? parsed.href : null;
+  } catch {
+    return null;
+  }
+}
 
 export const pageThemeSchema = z.object({
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   font: z.enum(["sans", "serif", "rounded"]),
+  /** Corner style of cards and buttons. */
+  radius: z.enum(["soft", "round", "square"]).optional(),
 });
+export type PageTheme = z.infer<typeof pageThemeSchema>;
 
 export interface PageDoc {
   bizId: string;

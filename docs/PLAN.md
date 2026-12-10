@@ -180,10 +180,11 @@ businesses/{bizId}/dogs/{dogId}
   clientId (null for shelter dogs), name, breed, sex, birthDate, weightKg,
   microchip, color, neutered, photoUrl, notes, status ("active"|"in_care"|"adoptable"|"adopted"|"deceased")
 
-businesses/{bizId}/dogs/{dogId}/vaccinations/{vaxId}
-  vaccine, manufacturer, batchNumber, administeredAt (date), nextDueAt (date),
-  vetName, vetLicenseNo, issuedByBizId, createdBy (uid), createdAt, updatedAt
-  // append-friendly: edits recorded in /auditLog
+businesses/{bizId}/vaccinations/{vaxId}       flat (one query for the overview), dogId on each entry
+  dogId, kind ("vaccine"|"deworming"|"parasite"), vaccine ("rabies"|"combined"|…|"other"|""),
+  product, manufacturer, batchNumber, date, validUntil, vetName, vetLicense, notes,
+  auditId (auditLog entry written in the same batch, checked by the rules),
+  createdBy, createdAt, updatedBy, updatedAt
 
 businesses/{bizId}/bookings/{bookingId}
   serviceId, serviceSnapshot { name, durationMin, priceAmount, currency },
@@ -231,8 +232,9 @@ pages/{slug}                                  PUBLIC read when published
 directory/{bizId}                             PUBLIC, opt-in
   name, type, slug, city, geohash, lat, lng, logoUrl, servicesSummary [], rating?, updatedAt
 
-vaccinationShares/{token}                     PUBLIC by unguessable token, read-only snapshot
-  bizId, dogId, dogName, breed, microchip, vaccinations [...], issuedAt, expiresAt, revoked
+vaccinationShares/{token}                     PUBLIC by unguessable token, read-only snapshot (/vax/<token>)
+  bizId, dogId, businessName, dog { name, breed, sex, birthDate, microchip }, entries [...], revoked, expiresAt (null = none), createdBy, updatedAt
+  // refreshed in the same batch as every entry change; dogs/{id}.vaxShareToken points at it
 
 businesses/{bizId}/bookings/{id}.emailLog    { created?: Timestamp, confirmed?: …, cancelled?: … }  written only by the email Worker
 ```

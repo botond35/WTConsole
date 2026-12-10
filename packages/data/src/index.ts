@@ -5,3 +5,6 @@ export * from "./random.ts";
 export * from "./receipts.ts";
 export * from "./team.ts";
 export * from "./leave.ts";
+export * from "./vaccinations.ts";
+export * from "./dogs.ts";
+export * from "./medicines.ts";

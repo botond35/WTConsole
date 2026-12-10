@@ -17,7 +17,7 @@ const DOUBLE_HYPHEN = /--/;
 
 export const RESERVED_SLUGS = [
   "about", "account", "admin", "api", "app", "assets", "auth", "billing", "blog", "book",
-  "booking", "bookings", "console", "contact", "dashboard", "dev", "directory", "docs", "help",
+  "booking", "bookings", "chip", "console", "contact", "dashboard", "dev", "directory", "docs", "help",
   "home", "invite", "join", "legal", "login", "logout", "mail", "new", "pricing", "privacy",
   "public", "register", "settings", "signin", "signup", "staging", "static", "status", "support",
   "terms", "test", "vaccination", "vax", "walktogether", "wt", "www",
