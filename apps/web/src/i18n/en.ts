@@ -1,6 +1,7 @@
 import type { Dictionary } from "./hu.ts";
 import { medicinesEn, remindersEn, vaxEn } from "./vax.ts";
 import { adoptEn, shelterEn } from "./shelter.ts";
+import { modulesEn, termsEn } from "./modules.ts";
 
 const en: Dictionary = {
   common: {
@@ -656,6 +657,8 @@ const en: Dictionary = {
   reminders: remindersEn,
   shelter: shelterEn,
   adopt: adoptEn,
+  terms: termsEn,
+  modules: modulesEn,
 };
 
 export default en;

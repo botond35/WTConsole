@@ -35,6 +35,7 @@ import { db } from "../firebase.ts";
 import { useCollection } from "../lib/firestore.ts";
 import { initials } from "../lib/format.ts";
 import { useRoleName } from "../lib/roles.ts";
+import { useTerms } from "../lib/terms.ts";
 import { cx } from "../ui/index.tsx";
 import { Prefs } from "./Prefs.tsx";
 
@@ -66,6 +67,8 @@ export function ConsoleLayout() {
   const navigate = useNavigate();
   const { bizId, business, member, perms } = useActiveBusiness();
   const roleName = useRoleName();
+  const terms = useTerms();
+  const mods = business.modules;
   const [moreOpen, setMoreOpen] = useState(false);
   const [closed, setClosed] = useState(() => localStorage.getItem(NAV_KEY) === "1");
   useEffect(() => localStorage.setItem(NAV_KEY, closed ? "1" : "0"), [closed]);
@@ -94,11 +97,15 @@ export function ConsoleLayout() {
     [
       { to: "/console", label: t("nav.dashboard"), icon: House, section: "dashboard" },
       { to: "/console/calendar", label: t("nav.calendar"), icon: CalendarRange, section: "bookings" },
-      { to: "/console/bookings", label: t("nav.bookings"), icon: CalendarDays, section: "bookings", badge: pending.data.length },
-      { to: "/console/clients", label: t("nav.clients"), icon: Users, section: "clients" },
+      { to: "/console/bookings", label: terms.bookings, icon: CalendarDays, section: "bookings", badge: pending.data.length },
+      { to: "/console/clients", label: terms.clients, icon: Users, section: "clients" },
       { to: "/console/shelter", label: t("nav.shelter"), icon: HeartHandshake, section: "shelter", badge: newApps.data.length },
-      { to: "/console/vaccinations", label: t("nav.vaccinations"), icon: Syringe, section: "vaccinations" },
-      { to: "/console/medicines", label: t("nav.medicines"), icon: Pill, section: "vaccinations" },
+      ...(mods.vaccinations
+        ? ([
+            { to: "/console/vaccinations", label: t("nav.vaccinations"), icon: Syringe, section: "vaccinations" },
+            { to: "/console/medicines", label: t("nav.medicines"), icon: Pill, section: "vaccinations" },
+          ] satisfies NavItem[])
+        : []),
       { to: "/console/services", label: t("nav.services"), icon: Tags, section: "services" },
       { to: "/console/receipts", label: t("nav.receipts"), icon: ReceiptText, section: "invoices" },
       { to: "/console/team", label: t("nav.team"), icon: UsersRound, section: "team" },
@@ -111,7 +118,7 @@ export function ConsoleLayout() {
       canView(perms, i.section) &&
       (i.section !== "invoices" || business.modules.invoices) &&
       (i.section !== "shelter" || business.modules.shelter) &&
-      (i.section !== "leave" || leaveManager),
+      (i.section !== "leave" || (leaveManager && mods.leave)),
   );
 
   const primary = items.slice(0, 4);

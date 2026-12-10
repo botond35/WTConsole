@@ -6,10 +6,12 @@ import { useActiveBusiness } from "../../auth/BusinessProvider.tsx";
 import { BookingCard, NewBookingModal } from "../../components/bookings.tsx";
 import { useBookings, useServices } from "../../lib/queries.ts";
 import { Button, EmptyState, PageHeader, Segmented, Spinner } from "../../ui/index.tsx";
+import { useTerms } from "../../lib/terms.ts";
 
 type Tab = "pending" | "upcoming" | "today" | "past" | "cancelled";
 
 export function Bookings() {
+  const terms = useTerms();
   const { t } = useTranslation();
   const { perms, settings } = useActiveBusiness();
   const bookings = useBookings(90);
@@ -38,7 +40,7 @@ export function Bookings() {
   return (
     <>
       <PageHeader
-        title={t("bookings.title")}
+        title={terms.bookings}
         actions={
           canEdit(perms, "bookings") && (
             <Button icon={<Plus className="size-4" aria-hidden />} onClick={() => setCreating(true)} disabled={!services.data.some((s) => s.active)}>

@@ -28,11 +28,13 @@ import { useCollection, type WithId } from "../../lib/firestore.ts";
 import { ageInYears, initials, useFmt } from "../../lib/format.ts";
 import { fieldErrors } from "../../lib/formErrors.ts";
 import { Button, EmptyState, ErrorNote, Modal, PageHeader, Spinner, TextAreaField, TextField, Toggle } from "../../ui/index.tsx";
+import { useTerms } from "../../lib/terms.ts";
 
 type Client = WithId<ClientDoc>;
 type DogRow = WithId<DogDoc>;
 
 export function Clients() {
+  const terms = useTerms();
   const { t } = useTranslation();
   const { bizId, perms } = useActiveBusiness();
   const clients = useCollection<ClientDoc>(query(collection(db, paths.clients(bizId)), orderBy("name")), `clients:${bizId}`);
@@ -59,7 +61,7 @@ export function Clients() {
   return (
     <>
       <PageHeader
-        title={t("clients.title")}
+        title={terms.clients}
         subtitle={clients.data.length ? String(clients.data.length) : undefined}
         actions={
           editable && (

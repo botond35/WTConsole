@@ -1,6 +1,7 @@
 /** Hungarian (default). en.ts must have exactly the same keys (type-checked). */
 import { medicinesHu, remindersHu, vaxHu } from "./vax.ts";
 import { adoptHu, shelterHu } from "./shelter.ts";
+import { modulesHu, termsHu } from "./modules.ts";
 
 const hu = {
   common: {
@@ -656,6 +657,8 @@ const hu = {
   reminders: remindersHu,
   shelter: shelterHu,
   adopt: adoptHu,
+  terms: termsHu,
+  modules: modulesHu,
 };
 
 export default hu;

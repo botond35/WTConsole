@@ -1,9 +1,20 @@
-import { doc, serverTimestamp, writeBatch } from "firebase/firestore";
-import { Building2, CalendarClock, LogOut, Palette, UserRound, type LucideIcon } from "lucide-react";
+import { doc, getDoc, serverTimestamp, writeBatch } from "firebase/firestore";
+import { Blocks, Building2, CalendarClock, LogOut, Palette, UserRound, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
-import { bookingSettingsSchema, businessInputSchema, canEdit, paths, type BookingSettingsInput } from "@wt/shared";
+import {
+  bookingSettingsSchema,
+  BUSINESS_TYPES,
+  businessInputSchema,
+  canEdit,
+  modulesAfterTypeChange,
+  paths,
+  SWITCHABLE_MODULES,
+  type BookingSettingsInput,
+  type BusinessType,
+  type Modules,
+} from "@wt/shared";
 import { useAuth } from "../../auth/AuthProvider.tsx";
 import { useActiveBusiness } from "../../auth/BusinessProvider.tsx";
 import { OpeningHoursEditor, openingHoursValid } from "../../components/OpeningHoursEditor.tsx";
@@ -11,9 +22,10 @@ import { db } from "../../firebase.ts";
 import { Prefs } from "../../layout/Prefs.tsx";
 import { Button, cx, ErrorNote, PageHeader, SelectField, TextField, Toggle } from "../../ui/index.tsx";
 
-type SectionId = "business" | "booking" | "appearance" | "account";
+type SectionId = "business" | "modules" | "booking" | "appearance" | "account";
 const SECTIONS: { id: SectionId; icon: LucideIcon }[] = [
   { id: "business", icon: Building2 },
+  { id: "modules", icon: Blocks },
   { id: "booking", icon: CalendarClock },
   { id: "appearance", icon: Palette },
   { id: "account", icon: UserRound },
@@ -69,7 +81,7 @@ export function Settings() {
                 )}
               >
                 <Icon className="size-4" aria-hidden />
-                {t(`settings.${id}`)}
+                {id === "modules" ? t("modules.section") : t(`settings.${id}`)}
               </button>
             </li>
           ))}
@@ -79,6 +91,9 @@ export function Settings() {
       <div className="divide-y divide-line">
         <Section id="business" title={t("settings.business")} hint={t("settings.businessHint")}>
           <BusinessForm editable={editable} />
+        </Section>
+        <Section id="modules" title={t("modules.section")} hint={t("modules.sectionHint")}>
+          <ModulesForm editable={editable} />
         </Section>
         <Section id="booking" title={t("settings.booking")} hint={t("settings.bookingHint")}>
           <BookingForm editable={editable} />
@@ -174,6 +189,64 @@ function BusinessForm({ editable }: { editable: boolean }) {
         <TextField label={t("onboarding.city")} value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} />
       </div>
       <TextField label={t("onboarding.street")} value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} />
+      {editable && <SaveRow busy={busy} msg={msg} onSave={save} />}
+    </fieldset>
+  );
+}
+
+/** Business type and which modules show in the console. Never deletes data. */
+function ModulesForm({ editable }: { editable: boolean }) {
+  const { t } = useTranslation();
+  const { bizId, uid, business } = useActiveBusiness();
+  const [type, setType] = useState<BusinessType>(business.type);
+  const [mods, setMods] = useState<Modules>(business.modules);
+  const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  function changeType(next: BusinessType) {
+    setType(next);
+    setMods(modulesAfterTypeChange(business.modules, next));
+    setMsg(next !== business.type ? { text: t("modules.typeChanged"), ok: true } : null);
+  }
+
+  async function save() {
+    setBusy(true);
+    try {
+      const batch = writeBatch(db);
+      batch.update(doc(db, paths.business(bizId)), { type, modules: mods, updatedAt: serverTimestamp() });
+      // keep the public page and the directory entry in step with the type
+      if (type !== business.type && business.slug) {
+        batch.update(doc(db, paths.page(business.slug)), { businessType: type, updatedBy: uid, updatedAt: serverTimestamp() });
+        if ((await getDoc(doc(db, paths.directory(bizId)))).exists()) batch.update(doc(db, paths.directory(bizId)), { type, updatedAt: serverTimestamp() });
+      }
+      await batch.commit();
+      setMsg({ text: t("common.saved"), ok: true });
+    } catch (e) {
+      console.error(e);
+      setMsg({ text: t("common.error"), ok: false });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset disabled={!editable} className="space-y-5">
+      <SelectField
+        label={t("modules.type")}
+        hint={t("modules.typeHint")}
+        value={type}
+        onChange={(e) => changeType(e.target.value as BusinessType)}
+        options={BUSINESS_TYPES.map((x) => ({ value: x, label: t(`types.${x}`) }))}
+      />
+      <div>
+        <p className="text-sm font-medium">{t("modules.modules")}</p>
+        <p className="mb-2 text-xs text-muted">{t("modules.modulesHint")}</p>
+        <div className="divide-y divide-line">
+          {SWITCHABLE_MODULES.map((m) => (
+            <Toggle key={m} checked={mods[m]} onChange={(on) => setMods({ ...mods, [m]: on })} label={t(`modules.names.${m}`)} hint={t(`modules.hints.${m}`)} />
+          ))}
+        </div>
+      </div>
       {editable && <SaveRow busy={busy} msg={msg} onSave={save} />}
     </fieldset>
   );

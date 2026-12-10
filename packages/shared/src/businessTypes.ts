@@ -18,12 +18,23 @@ export const SERVICE_CATEGORIES = [
 ] as const;
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
 
-/** Modules map 1:1 to console sections that can be switched off per business. */
-export type ModuleId = Extract<
-  Section,
-  "bookings" | "clients" | "dogs" | "vaccinations" | "services" | "invoices" | "analytics" | "schedule" | "leave" | "page" | "shelter"
->;
+/**
+ * Type modules: features for one kind of business. Their data falls under an
+ * existing permission section (who may see it is decided there):
+ *   boarding → bookings (kennel stays)     grooming → dogs (grooming records)
+ *   training → clients (session packages)  sitting  → clients (home info, visit reports)
+ */
+export const TYPE_MODULES = ["boarding", "grooming", "training", "sitting"] as const;
+export type TypeModule = (typeof TYPE_MODULES)[number];
+
+/** Section modules map 1:1 to console sections; type modules are listed above. */
+export type ModuleId =
+  | Extract<Section, "bookings" | "clients" | "dogs" | "vaccinations" | "services" | "invoices" | "analytics" | "schedule" | "leave" | "page" | "shelter">
+  | TypeModule;
 export type Modules = Record<ModuleId, boolean>;
+
+/** Modules the owner can switch on or off in Settings (the rest are always on). */
+export const SWITCHABLE_MODULES = ["boarding", "grooming", "training", "sitting", "vaccinations", "shelter", "invoices", "leave"] as const satisfies readonly ModuleId[];
 
 export type BookingMode = "slots" | "nights";
 
@@ -61,6 +72,10 @@ const base: Modules = {
   leave: false,
   page: true,
   shelter: false,
+  boarding: false,
+  grooming: false,
+  training: false,
+  sitting: false,
 };
 
 const defaultTerms = {
@@ -77,7 +92,8 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
     id: "walker",
     icon: "pets",
     bookingMode: "slots",
-    modules: base,
+    // walkers often pick dogs up from home: keys and access notes
+    modules: { ...base, sitting: true },
     terms: { ...defaultTerms, booking: "walk", bookings: "walks" },
     pageLayout: ["hero", "services", "booking", "gallery", "about", "contact"],
     starterServices: [
@@ -103,7 +119,7 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
     id: "groomer",
     icon: "content_cut",
     bookingMode: "slots",
-    modules: base,
+    modules: { ...base, grooming: true },
     terms: { ...defaultTerms, booking: "appointment", bookings: "appointments" },
     pageLayout: ["hero", "gallery", "services", "booking", "about", "contact"],
     starterServices: [
@@ -116,7 +132,7 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
     id: "trainer",
     icon: "school",
     bookingMode: "slots",
-    modules: base,
+    modules: { ...base, training: true },
     terms: { ...defaultTerms, booking: "session", bookings: "sessions" },
     pageLayout: ["hero", "services", "booking", "about", "gallery", "contact"],
     starterServices: [
@@ -129,7 +145,7 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
     id: "sitter",
     icon: "home_health",
     bookingMode: "slots",
-    modules: base,
+    modules: { ...base, sitting: true },
     terms: { ...defaultTerms, booking: "visit", bookings: "visits" },
     pageLayout: ["hero", "services", "booking", "about", "gallery", "contact"],
     starterServices: [
@@ -141,7 +157,7 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
     id: "kennel",
     icon: "cottage",
     bookingMode: "nights",
-    modules: base,
+    modules: { ...base, boarding: true },
     terms: { ...defaultTerms, client: "guestOwner", clients: "guestOwners", booking: "stay", bookings: "stays" },
     pageLayout: ["hero", "gallery", "services", "booking", "about", "contact"],
     starterServices: [
@@ -172,4 +188,23 @@ export const BUSINESS_TYPE_CONFIG: Record<BusinessType, BusinessTypeConfig> = {
 
 export function modulesFor(type: BusinessType, overrides: Partial<Modules> = {}): Modules {
   return { ...BUSINESS_TYPE_CONFIG[type].modules, ...overrides };
+}
+
+/**
+ * The modules in force: what the business stored, with the type's defaults
+ * for modules added after it was created (missing keys).
+ */
+export function effectiveModules(type: BusinessType, stored: Partial<Modules> | undefined): Modules {
+  return { ...BUSINESS_TYPE_CONFIG[type].modules, ...(stored ?? {}) };
+}
+
+/**
+ * Modules after switching type: the new type's defaults, plus everything
+ * that was already on. Nothing in use is hidden by a type change, and no data
+ * is ever deleted (a module only shows or hides console pages).
+ */
+export function modulesAfterTypeChange(current: Modules, next: BusinessType): Modules {
+  const out = { ...BUSINESS_TYPE_CONFIG[next].modules };
+  for (const k of Object.keys(current) as ModuleId[]) if (current[k]) out[k] = true;
+  return out;
 }

@@ -1,0 +1,116 @@
+/**
+ * Business-type wording ("walks", "patient owners"…) and the module switches
+ * in Settings. Merged into hu.ts / en.ts as `terms` and `modules`.
+ */
+
+type Widen<T> = { [K in keyof T]: T[K] extends string ? string : Widen<T[K]> };
+
+export const termsHu = {
+  client: "Ügyfél",
+  clients: "Ügyfelek",
+  patientOwner: "Gazdi",
+  patientOwners: "Gazdik",
+  guestOwner: "Vendég gazdája",
+  guestOwners: "Vendégek",
+  adopter: "Örökbefogadó",
+  adopters: "Örökbefogadók",
+  booking: "Foglalás",
+  bookings: "Foglalások",
+  walk: "Séta",
+  walks: "Séták",
+  appointment: "Időpont",
+  appointments: "Időpontok",
+  session: "Foglalkozás",
+  sessions: "Foglalkozások",
+  visit: "Látogatás",
+  visits: "Látogatások",
+  stay: "Szállás",
+  stays: "Szállások",
+  service: "Szolgáltatás",
+  services: "Szolgáltatások",
+};
+
+export const termsEn: Widen<typeof termsHu> = {
+  client: "Client",
+  clients: "Clients",
+  patientOwner: "Owner",
+  patientOwners: "Owners",
+  guestOwner: "Guest owner",
+  guestOwners: "Guests",
+  adopter: "Adopter",
+  adopters: "Adopters",
+  booking: "Booking",
+  bookings: "Bookings",
+  walk: "Walk",
+  walks: "Walks",
+  appointment: "Appointment",
+  appointments: "Appointments",
+  session: "Session",
+  sessions: "Sessions",
+  visit: "Visit",
+  visits: "Visits",
+  stay: "Stay",
+  stays: "Stays",
+  service: "Service",
+  services: "Services",
+};
+
+export const modulesHu = {
+  section: "Típus és modulok",
+  sectionHint: "Milyen vállalkozás vagy, és mely részek látszanak a konzolban. Váltáskor semmilyen adat nem vész el.",
+  type: "Vállalkozás típusa",
+  typeHint: "A menü elnevezései és a bekapcsolt modulok ehhez igazodnak.",
+  typeChanged: "Az új típus moduljai bekapcsolódnak; ami eddig be volt kapcsolva, az is marad. Mentés után érvényes.",
+  modules: "Modulok",
+  modulesHint: "Kikapcsolt modul menüpontja eltűnik, de az adatai megmaradnak, és visszakapcsoláskor újra látszanak.",
+  names: {
+    boarding: "Panzió",
+    grooming: "Kozmetika",
+    training: "Bérletek",
+    sitting: "Házhoz járás",
+    vaccinations: "Oltási könyv",
+    shelter: "Menhely",
+    invoices: "Nyugták",
+    leave: "Szabadságok",
+  },
+  hints: {
+    boarding: "Szállások érkezéssel és távozással, éjszakánkénti férőhely.",
+    grooming: "Kozmetikai lap: előtte–utána fotók, szőrzet, eszközök.",
+    training: "Alkalmas bérletek: hány alkalom fogyott, mennyi maradt.",
+    sitting: "Kulcs, bejutás, etetés gazdinként; látogatási jelentések.",
+    vaccinations: "Oltások, kezelések, emlékeztetők, készítmények.",
+    shelter: "Gondozott kutyák, örökbefogadási hirdetések, jelentkezések.",
+    invoices: "Nyugták és fizetések.",
+    leave: "Szabadságkérések és jóváhagyás.",
+  },
+};
+
+export const modulesEn: Widen<typeof modulesHu> = {
+  section: "Type and modules",
+  sectionHint: "What kind of business you are, and which parts show in the console. Switching never deletes data.",
+  type: "Business type",
+  typeHint: "Menu names and the modules that are on follow the type.",
+  typeChanged: "The new type's modules switch on; whatever was already on stays on. Takes effect when you save.",
+  modules: "Modules",
+  modulesHint: "A module that is off disappears from the menu, but its data stays and shows again when you switch it back on.",
+  names: {
+    boarding: "Boarding",
+    grooming: "Grooming",
+    training: "Packages",
+    sitting: "Home visits",
+    vaccinations: "Vaccination book",
+    shelter: "Shelter",
+    invoices: "Receipts",
+    leave: "Leave",
+  },
+  hints: {
+    boarding: "Stays with check-in and check-out, capacity per night.",
+    grooming: "Grooming card: before/after photos, coat, tools.",
+    training: "Session packages: how many used, how many left.",
+    sitting: "Keys, access and feeding per owner; visit reports.",
+    vaccinations: "Vaccinations, treatments, reminders, products.",
+    shelter: "Dogs in care, adoption listings, applications.",
+    invoices: "Receipts and payments.",
+    leave: "Leave requests and approval.",
+  },
+};
