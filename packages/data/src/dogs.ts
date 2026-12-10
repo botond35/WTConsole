@@ -39,10 +39,12 @@ export async function saveDog(
   id: string | null,
   input: DogInput,
   before: Pick<DogInput, "microchip" | "clientId"> | null,
+  /** More fields of the dog doc to write with it (e.g. `shelter` at intake). */
+  extra: Record<string, unknown> = {},
 ): Promise<{ id: string; chipTaken: boolean }> {
   const batch = writeBatch(db);
   const ref = id ? doc(db, paths.dog(who.bizId, id)) : doc(collection(db, paths.dogs(who.bizId)));
-  const data = { ...input, clientId: before ? before.clientId : input.clientId };
+  const data = { ...input, ...extra, clientId: before ? before.clientId : input.clientId };
   if (id) batch.update(ref, { ...data, updatedAt: serverTimestamp() });
   else batch.set(ref, { ...data, photoUrl: "", book: null, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
 

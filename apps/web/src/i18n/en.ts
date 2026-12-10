@@ -1,5 +1,6 @@
 import type { Dictionary } from "./hu.ts";
 import { medicinesEn, remindersEn, vaxEn } from "./vax.ts";
+import { adoptEn, shelterEn } from "./shelter.ts";
 
 const en: Dictionary = {
   common: {
@@ -32,6 +33,7 @@ const en: Dictionary = {
   brand: { name: "WalkTogether", console: "WalkTogether Console", tagline: "Everything a dog business needs" },
   nav: {
     vaccinations: "Vaccination book",
+    shelter: "Shelter",
     medicines: "Products",
     dashboard: "Overview",
     bookings: "Bookings",
@@ -652,6 +654,8 @@ const en: Dictionary = {
   vax: vaxEn,
   medicines: medicinesEn,
   reminders: remindersEn,
+  shelter: shelterEn,
+  adopt: adoptEn,
 };
 
 export default en;

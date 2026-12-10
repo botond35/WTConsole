@@ -1,5 +1,6 @@
 /** Hungarian (default). en.ts must have exactly the same keys (type-checked). */
 import { medicinesHu, remindersHu, vaxHu } from "./vax.ts";
+import { adoptHu, shelterHu } from "./shelter.ts";
 
 const hu = {
   common: {
@@ -32,6 +33,7 @@ const hu = {
   brand: { name: "WalkTogether", console: "WalkTogether Console", tagline: "Minden, ami egy kutyás vállalkozásnak kell" },
   nav: {
     vaccinations: "Oltási könyv",
+    shelter: "Menhely",
     medicines: "Készítmények",
     dashboard: "Áttekintés",
     bookings: "Foglalások",
@@ -652,6 +654,8 @@ const hu = {
   vax: vaxHu,
   medicines: medicinesHu,
   reminders: remindersHu,
+  shelter: shelterHu,
+  adopt: adoptHu,
 };
 
 export default hu;

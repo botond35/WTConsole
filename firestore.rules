@@ -328,7 +328,7 @@ service cloud.firestore {
           let d = incoming();
           return d.keys().hasOnly(['clientId', 'name', 'breed', 'breedType', 'sex', 'birthDate', 'weightKg', 'color', 'markings',
                                    'microchip', 'chipDate', 'chipLocation', 'passportNo', 'neutered', 'neuteredDate', 'notes',
-                                   'status', 'photoUrl', 'book', 'vaxShareToken', 'ownerChangeId', 'createdAt', 'updatedAt'])
+                                   'status', 'photoUrl', 'book', 'vaxShareToken', 'ownerChangeId', 'shelter', 'createdAt', 'updatedAt'])
             && isStr(d.name, 1, 60)
             && isStr(d.get('breed', ''), 0, 80)
             && d.get('breedType', '') in ['', 'pedigree', 'breed_type', 'mixed']
@@ -340,22 +340,100 @@ service cloud.firestore {
             && optDate(d.get('chipDate', '')) && isStr(d.get('chipLocation', ''), 0, 60)
             && isStr(d.get('passportNo', ''), 0, 20)
             && d.get('neutered', false) is bool && optDate(d.get('neuteredDate', ''))
-            && (d.get('book', null) == null || bookShape(d.book));
+            && d.get('status', 'active') in ['active', 'in_care', 'adoptable', 'adopted', 'deceased']
+            && (d.get('book', null) == null || bookShape(d.book))
+            && (d.get('shelter', null) == null || shelterShape(d.shelter));
         }
+        // Intake and care details of a shelter dog (packages/shared/src/shelter.ts).
+        function shelterShape(x) {
+          let keys = ['intakeDate', 'intakeType', 'foundAt', 'kennel', 'size', 'goodWith', 'description', 'internalNotes', 'photos', 'adoptionFee'];
+          return x is map && x.keys().hasOnly(keys) && x.keys().hasAll(keys)
+            && isDate(x.intakeDate)
+            && x.intakeType in ['stray', 'surrender', 'transfer', 'confiscated', 'born', 'other']
+            && isStr(x.foundAt, 0, 200) && isStr(x.kennel, 0, 40)
+            && x.size in ['', 'small', 'medium', 'large', 'xlarge']
+            && x.goodWith is map && x.goodWith.keys().hasOnly(['kids', 'dogs', 'cats']) && x.goodWith.keys().hasAll(['kids', 'dogs', 'cats'])
+            && x.goodWith.kids in ['yes', 'no', 'unknown'] && x.goodWith.dogs in ['yes', 'no', 'unknown'] && x.goodWith.cats in ['yes', 'no', 'unknown']
+            && isStr(x.description, 0, 2000) && isStr(x.internalNotes, 0, 2000)
+            && x.photos is list && x.photos.size() <= 8
+            && x.adoptionFee is int && x.adoptionFee >= 0 && x.adoptionFee <= 10000000;
+        }
+        function shelterDog() { return existing().get('clientId', null) == null; }
         // clientId changes only together with a new ownerChanges entry (see changeOwner).
         function ownerChangeOk() {
           return !changed().hasAny(['clientId'])
             || (incoming().get('ownerChangeId', null) != existing().get('ownerChangeId', null)
                 && getAfter(doc('businesses/' + biz + '/ownerChanges/' + incoming().ownerChangeId)).data.toClientId == incoming().clientId);
         }
-        allow read: if canView(biz, 'dogs');
-        allow create: if canEdit(biz, 'dogs') && dogShape()
-          && incoming().get('book', null) == null && incoming().get('ownerChangeId', null) == null;
+        allow read: if canView(biz, 'dogs') || canView(biz, 'shelter');
+        allow create: if dogShape()
+          && incoming().get('book', null) == null && incoming().get('ownerChangeId', null) == null
+          && (canEdit(biz, 'dogs')
+              // shelter staff take in dogs without an owner
+              || (canEdit(biz, 'shelter') && incoming().clientId == null && incoming().status == 'in_care'));
         allow update: if dogShape() && ownerChangeOk() && (
           (canEdit(biz, 'dogs') && (!changed().hasAny(['book']) || canEdit(biz, 'vaccinations')))
           // the health book's editors may record the okirat and the share link without dog rights
-          || (canEdit(biz, 'vaccinations') && changed().hasOnly(['book', 'vaxShareToken', 'updatedAt'])));
+          || (canEdit(biz, 'vaccinations') && changed().hasOnly(['book', 'vaxShareToken', 'updatedAt']))
+          // shelter staff keep care details and listed / in care status of dogs without an owner
+          || (canEdit(biz, 'shelter') && shelterDog() && changed().hasOnly(['shelter', 'status', 'updatedAt'])
+              && incoming().status in ['in_care', 'adoptable']));
         allow delete: if canEditAll(biz, 'dogs');
+      }
+
+      // ── Shelter: public adoption listings + applications ──────────────────
+      // A listing exists only while the dog is shown (status adoptable, no owner).
+      match /adoptions/{dogId} {
+        function listingShape() {
+          let l = incoming();
+          let keys = ['dogId', 'name', 'sex', 'birthDate', 'breed', 'color', 'size', 'goodWith', 'description', 'photos', 'neutered',
+                      'chipped', 'rabies', 'adoptionFee', 'currency', 'status', 'intakeDate', 'updatedBy', 'updatedAt'];
+          return l.keys().hasOnly(keys) && l.keys().hasAll(keys)
+            && l.dogId == dogId
+            && isStr(l.name, 1, 60) && l.sex in ['male', 'female', 'unknown']
+            && (l.birthDate == '' || isDate(l.birthDate)) && isStr(l.breed, 0, 80) && isStr(l.color, 0, 60)
+            && l.size in ['', 'small', 'medium', 'large', 'xlarge']
+            && l.goodWith is map && l.goodWith.keys().hasOnly(['kids', 'dogs', 'cats'])
+            && isStr(l.description, 0, 2000)
+            && l.photos is list && l.photos.size() <= 8
+            && l.neutered is bool && l.chipped is bool
+            && l.rabies in ['ok', 'due_soon', 'overdue', 'none']
+            && l.adoptionFee is int && l.adoptionFee >= 0 && isStr(l.currency, 3, 3)
+            && l.status in ['available', 'reserved'] && isDate(l.intakeDate)
+            && l.updatedBy == me() && l.updatedAt == request.time;
+        }
+        function dogAfter() { return getAfter(doc('businesses/' + biz + '/dogs/' + dogId)).data; }
+        allow read: if true;
+        allow create, update: if canEdit(biz, 'shelter') && listingShape()
+          && dogAfter().get('clientId', null) == null && dogAfter().status == 'adoptable';
+        allow delete: if canEdit(biz, 'shelter');
+      }
+
+      match /adoptionApplications/{applicationId} {
+        function listing() { return doc('businesses/' + biz + '/adoptions/' + incoming().dogId); }
+        function applicationShape() {
+          let a = incoming();
+          let keys = ['dogId', 'dogName', 'name', 'email', 'phone', 'city', 'home', 'otherPets', 'household', 'experience', 'message',
+                      'consent', 'locale', 'status', 'internalNotes', 'clientId', 'createdBy', 'createdAt', 'decidedBy', 'decidedAt', 'updatedAt'];
+          return a.keys().hasOnly(keys) && a.keys().hasAll(keys)
+            && isStr(a.name, 1, 100) && isStr(a.email, 3, 200) && a.email.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$')
+            && isStr(a.phone, 6, 30) && isStr(a.city, 1, 80)
+            && a.home in ['house_garden', 'house', 'flat', 'other']
+            && isStr(a.otherPets, 0, 300) && isStr(a.household, 0, 300) && isStr(a.experience, 0, 1000) && isStr(a.message, 0, 2000)
+            && a.locale in ['hu', 'en'];
+        }
+        allow read: if canView(biz, 'shelter');
+        // Visitors (anonymous session) apply for a dog that is listed.
+        allow create: if signedIn() && applicationShape()
+          && incoming().consent == true && incoming().status == 'new' && incoming().internalNotes == ''
+          && incoming().clientId == null && incoming().decidedBy == null && incoming().decidedAt == null
+          && incoming().createdBy == me() && incoming().createdAt == request.time && incoming().updatedAt == request.time
+          && exists(listing()) && get(listing()).data.name == incoming().dogName;
+        allow update: if canEdit(biz, 'shelter')
+          && changed().hasOnly(['status', 'internalNotes', 'decidedBy', 'decidedAt', 'clientId', 'updatedAt'])
+          && incoming().status in ['new', 'contacted', 'meeting', 'approved', 'rejected', 'withdrawn']
+          && isStr(incoming().internalNotes, 0, 2000) && incoming().updatedAt == request.time;
+        allow delete: if canEditAll(biz, 'shelter');
       }
 
       // ── Owner (tartó) history: append-only ───────────────────────────────

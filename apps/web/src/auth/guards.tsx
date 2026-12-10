@@ -27,6 +27,7 @@ const HOME_ORDER: [Section, string][] = [
   ["dashboard", "/console"],
   ["bookings", "/console/calendar"],
   ["clients", "/console/clients"],
+  ["shelter", "/console/shelter"],
   ["vaccinations", "/console/vaccinations"],
   ["services", "/console/services"],
   ["invoices", "/console/receipts"],

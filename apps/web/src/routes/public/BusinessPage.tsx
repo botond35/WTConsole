@@ -14,6 +14,7 @@ import { useCollection, useDocument, type WithId } from "../../lib/firestore.ts"
 import { useFmt } from "../../lib/format.ts";
 import { Button, cx, ErrorNote, Spinner, TextAreaField, TextField } from "../../ui/index.tsx";
 import { NotFound } from "../NotFound.tsx";
+import { AdoptionBlock } from "./Adoption.tsx";
 
 type Service = WithId<ServiceDoc>;
 
@@ -272,7 +273,7 @@ function Block(props: {
     }
 
     case "adoption":
-      return null; // Shelter module (roadmap phase 3)
+      return <AdoptionBlock bizId={props.bizId} title={b.title} businessName={page.businessName} />;
   }
 }
 

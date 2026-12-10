@@ -9,3 +9,4 @@ export * from "./vaccinations.ts";
 export * from "./dogs.ts";
 export * from "./medicines.ts";
 export * from "./reminders.ts";
+export * from "./shelter.ts";

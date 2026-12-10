@@ -1,13 +1,12 @@
 import { doc } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { ArrowDown, ArrowUp, ExternalLink, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { changeSlug, checkSlug, randomToken, savePage, type SlugAvailability } from "@wt/data";
+import { changeSlug, checkSlug, savePage, type SlugAvailability } from "@wt/data";
 import { normalizeSlug, paths, type PageBlock, type PageDoc } from "@wt/shared";
 import { useActiveBusiness } from "../../auth/BusinessProvider.tsx";
 import { db, PUBLIC_ORIGIN } from "../../firebase.ts";
-import { storage } from "../../storage.ts";
+import { ImageList } from "../../components/ImageList.tsx";
 import { useDocument } from "../../lib/firestore.ts";
 import { Badge, Button, Card, ErrorNote, Modal, PageHeader, Spinner, TextAreaField, TextField, Toggle, cx } from "../../ui/index.tsx";
 
@@ -194,65 +193,6 @@ function BlockFields({ block: b, onChange, bizId }: { block: PageBlock; onChange
       if (!("title" in b)) return null;
       return <TextField label={t("page.sectionTitle")} value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value } as PageBlock)} />;
   }
-}
-
-function ImageList({ bizId, images, max, onChange }: { bizId: string; images: string[]; max: number; onChange: (imgs: string[]) => void }) {
-  const { t } = useTranslation();
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function upload(files: FileList | null) {
-    if (!files?.length) return;
-    setError(null);
-    setUploading(true);
-    try {
-      const urls: string[] = [];
-      for (const f of Array.from(files).slice(0, max - images.length)) {
-        if (f.size > 5 * 1024 * 1024) {
-          setError(t("page.imageTooBig"));
-          continue;
-        }
-        const ext = f.type.split("/")[1] ?? "jpg";
-        const r = ref(storage, `businesses/${bizId}/public/page/${randomToken(16)}.${ext}`);
-        await uploadBytes(r, f, { contentType: f.type, cacheControl: "public, max-age=31536000" });
-        urls.push(await getDownloadURL(r));
-      }
-      onChange(max === 1 ? urls.slice(0, 1) : [...images, ...urls]);
-    } catch (e) {
-      console.error(e);
-      setError(t("common.error"));
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-        {images.map((src) => (
-          <div key={src} className="relative aspect-square overflow-hidden rounded-xl bg-subtle">
-            <img src={src} alt="" className="size-full object-cover" />
-            <button
-              type="button"
-              aria-label={t("common.delete")}
-              onClick={() => onChange(images.filter((x) => x !== src))}
-              className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"
-            >
-              <X className="size-4" aria-hidden />
-            </button>
-          </div>
-        ))}
-        {images.length < max && (
-          <label className="grid aspect-square cursor-pointer place-items-center rounded-xl border-2 border-dashed border-line text-muted hover:border-fg/40">
-            {uploading ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <ImagePlus className="size-6" aria-hidden />}
-            <span className="sr-only">{t("page.upload")}</span>
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple={max > 1} className="sr-only" onChange={(e) => upload(e.target.files)} />
-          </label>
-        )}
-      </div>
-      {error && <ErrorNote>{error}</ErrorNote>}
-    </div>
-  );
 }
 
 function MoveSlugModal({ slug, page, onClose }: { slug: string; page: Editable; onClose: () => void }) {

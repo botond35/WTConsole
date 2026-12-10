@@ -35,6 +35,7 @@ const Profile = load(() => import("./routes/console/Profile.tsx"), "Profile");
 const Leave = load(() => import("./routes/console/Leave.tsx"), "Leave");
 const Vaccinations = load(() => import("./routes/console/Vaccinations.tsx"), "Vaccinations");
 const VaccinationBook = load(() => import("./routes/console/Vaccinations.tsx"), "VaccinationBook");
+const Shelter = load(() => import("./routes/console/Shelter.tsx"), "Shelter");
 const Reminders = load(() => import("./routes/console/Reminders.tsx"), "Reminders");
 const Medicines = load(() => import("./routes/console/Medicines.tsx"), "Medicines");
 const VaxShare = load(() => import("./routes/public/VaxShare.tsx"), "VaxShare");
@@ -69,6 +70,7 @@ const router = createBrowserRouter([
       { path: "vaccinations", element: only("vaccinations", <Vaccinations />) },
       { path: "medicines", element: only("vaccinations", <Medicines />) },
       { path: "reminders", element: only("vaccinations", <Reminders />) },
+      { path: "shelter", element: only("shelter", <Shelter />) },
       { path: "vaccinations/:dogId", element: only("vaccinations", <VaccinationBook />) },
       { path: "services", element: only("services", <Services />) },
       { path: "receipts", element: only("invoices", <Receipts />) },

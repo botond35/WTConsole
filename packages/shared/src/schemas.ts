@@ -12,6 +12,7 @@ import { isIsoDate, WEEKDAYS } from "./format.ts";
 import type { BookingPayment, ReceiptInvoice, ReceiptOnline } from "./billing.ts";
 import type { LeaveStatus, LeaveType } from "./leave.ts";
 import type { Permissions } from "./permissions.ts";
+import type { ShelterInfo } from "./shelter.ts";
 import { BREED_TYPES, checkMicrochip, normalizeSerial, PASSPORT_RE, type BookInfo } from "./vaccinations.ts";
 import { MAX_CELLS, SLOT_STEPS, type OpeningHours } from "./slots.ts";
 
@@ -35,6 +36,8 @@ const phone = z
   .max(30)
   .regex(/^[+\d][\d\s()./-]{5,}$/, "invalid_phone");
 const optionalEmail = z.union([z.literal(""), z.email().max(200)]);
+/** Phone number as accepted everywhere in the app. */
+export const phoneSchema = phone;
 
 /* ── Opening hours ───────────────────────────────────────────────────── */
 
@@ -197,7 +200,7 @@ export const clientInputSchema = z.object({
 export type ClientInput = z.infer<typeof clientInputSchema>;
 
 export interface ClientDoc extends ClientInput {
-  source: "manual" | "booking";
+  source: "manual" | "booking" | "adoption";
   /** The owner unsubscribed from reminder emails (link in the email, or set in the console). */
   remindersOff?: boolean;
   /** lower-cased words of name/email/phone for prefix search */
@@ -260,6 +263,8 @@ export type DogInput = z.output<typeof dogInputSchema>;
 
 export interface DogDoc extends DogInput {
   photoUrl: string;
+  /** Shelter dogs: intake and care details (shelter.ts). */
+  shelter?: ShelterInfo | null;
   /** The health book document itself (okirat); null until recorded. */
   book?: BookInfo | null;
   /** Active owner's share link of the book (vaccinationShares/{token}). */

@@ -15,6 +15,7 @@ import {
   Palmtree,
   ReceiptText,
   Settings as SettingsIcon,
+  HeartHandshake,
   Pill,
   Syringe,
   Tags,
@@ -82,12 +83,20 @@ export function ConsoleLayout() {
     `nav-leave:${bizId}`,
   );
 
+  // New adoption applications from the public page.
+  const shelterOn = business.modules.shelter && canView(perms, "shelter");
+  const newApps = useCollection(
+    shelterOn ? query(collection(db, paths.adoptionApplications(bizId)), where("status", "==", "new")) : null,
+    `nav-adoptions:${bizId}`,
+  );
+
   const items: NavItem[] = (
     [
       { to: "/console", label: t("nav.dashboard"), icon: House, section: "dashboard" },
       { to: "/console/calendar", label: t("nav.calendar"), icon: CalendarRange, section: "bookings" },
       { to: "/console/bookings", label: t("nav.bookings"), icon: CalendarDays, section: "bookings", badge: pending.data.length },
       { to: "/console/clients", label: t("nav.clients"), icon: Users, section: "clients" },
+      { to: "/console/shelter", label: t("nav.shelter"), icon: HeartHandshake, section: "shelter", badge: newApps.data.length },
       { to: "/console/vaccinations", label: t("nav.vaccinations"), icon: Syringe, section: "vaccinations" },
       { to: "/console/medicines", label: t("nav.medicines"), icon: Pill, section: "vaccinations" },
       { to: "/console/services", label: t("nav.services"), icon: Tags, section: "services" },
@@ -101,6 +110,7 @@ export function ConsoleLayout() {
     (i) =>
       canView(perms, i.section) &&
       (i.section !== "invoices" || business.modules.invoices) &&
+      (i.section !== "shelter" || business.modules.shelter) &&
       (i.section !== "leave" || leaveManager),
   );
 

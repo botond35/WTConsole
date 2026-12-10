@@ -56,12 +56,21 @@ export function DogModal({
   dog,
   allDogs,
   onClose,
+  title,
+  before,
+  onSave,
 }: {
   clientId: string | null;
   dog: Dog | null;
   /** Every dog of the business, to catch a chip number entered twice. */
   allDogs: Dog[];
   onClose: () => void;
+  /** Overrides "New dog" / "Edit dog". */
+  title?: string;
+  /** Extra fields above the dog's own (e.g. shelter intake). */
+  before?: ReactNode;
+  /** Custom save (e.g. shelter intake); default: saveDog. */
+  onSave?: (input: DogInput) => Promise<{ chipTaken: boolean }>;
 }) {
   const { t } = useTranslation();
   const { bizId, uid, perms, settings } = useActiveBusiness();
@@ -88,7 +97,9 @@ export function DogModal({
     setBusy(true);
     setFailed(false);
     try {
-      const res = await saveDog(db, { bizId, uid }, dog?.id ?? null, r.data, dog ? { microchip: dog.microchip, clientId: dog.clientId } : null);
+      const res = onSave
+        ? await onSave(r.data)
+        : await saveDog(db, { bizId, uid }, dog?.id ?? null, r.data, dog ? { microchip: dog.microchip, clientId: dog.clientId } : null);
       if (res.chipTaken) setChipTaken(true);
       else onClose();
     } catch (e) {
@@ -119,7 +130,7 @@ export function DogModal({
       open
       onClose={onClose}
       wide
-      title={dog ? t("dogs.edit") : t("dogs.new")}
+      title={title ?? (dog ? t("dogs.edit") : t("dogs.new"))}
       footer={
         chipTaken ? (
           <Button onClick={onClose}>{t("common.close")}</Button>
@@ -144,6 +155,7 @@ export function DogModal({
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t("vax.chip.takenElsewhere")}</p>
       ) : (
         <div className="space-y-7">
+          {before}
           <FormGroup title={t("dogs.groups.basics")}>
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label={t("dogs.name")} value={v.name} onChange={(e) => set({ name: e.target.value })} error={errors.name} autoFocus />
