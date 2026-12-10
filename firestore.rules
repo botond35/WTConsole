@@ -574,6 +574,41 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ── Boarding: kennel stays (packages/shared/src/boarding.ts) ──────────
+      match /config/boarding {
+        allow read: if isMember(biz);
+        allow create, update: if canEditAll(biz, 'settings')
+          && incoming().keys().hasOnly(['capacity', 'defaultRate', 'updatedBy', 'updatedAt'])
+          && incoming().keys().hasAll(['capacity', 'defaultRate', 'updatedBy', 'updatedAt'])
+          && incoming().capacity is int && incoming().capacity >= 1 && incoming().capacity <= 500
+          && incoming().defaultRate is int && incoming().defaultRate >= 0
+          && incoming().updatedBy == me() && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+      match /stays/{stayId} {
+        function stayShape() {
+          let s = incoming();
+          return s.keys().hasOnly(['clientId', 'dogId', 'dogName', 'ownerName', 'ownerPhone', 'checkIn', 'checkOut', 'run', 'nightlyRate',
+                                   'feeding', 'medication', 'belongings', 'notes', 'status', 'currency', 'checkedInAt', 'checkedOutAt',
+                                   'createdBy', 'createdAt', 'updatedAt'])
+            && s.keys().hasAll(['clientId', 'dogId', 'dogName', 'checkIn', 'checkOut', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+            && (s.clientId == null || s.clientId is string) && (s.dogId == null || s.dogId is string)
+            && isStr(s.dogName, 1, 60) && isStr(s.ownerName, 0, 80) && isStr(s.ownerPhone, 0, 40)
+            && isDate(s.checkIn) && isDate(s.checkOut) && s.checkIn < s.checkOut
+            && isStr(s.run, 0, 40) && s.nightlyRate is int && s.nightlyRate >= 0
+            && isStr(s.feeding, 0, 500) && isStr(s.medication, 0, 500) && isStr(s.belongings, 0, 300) && isStr(s.notes, 0, 1000)
+            && s.status in ['reserved', 'checked_in', 'checked_out', 'cancelled']
+            && isStr(s.currency, 3, 3)
+            && s.updatedAt == request.time;
+        }
+        allow read: if canView(biz, 'bookings');
+        allow create: if canEdit(biz, 'bookings') && stayShape()
+          && incoming().status == 'reserved' && incoming().createdBy == me() && incoming().createdAt == request.time;
+        allow update: if canEdit(biz, 'bookings') && stayShape()
+          && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt;
+        allow delete: if canEditAll(biz, 'bookings');
+      }
+
       // ── Bookings + slot locks (no double-booking) ─────────────────────────
       match /bookings/{bookingId} {
 

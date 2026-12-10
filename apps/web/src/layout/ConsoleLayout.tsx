@@ -15,6 +15,7 @@ import {
   Palmtree,
   ReceiptText,
   Settings as SettingsIcon,
+  BedDouble,
   HeartHandshake,
   Pill,
   Syringe,
@@ -98,6 +99,7 @@ export function ConsoleLayout() {
       { to: "/console", label: t("nav.dashboard"), icon: House, section: "dashboard" },
       { to: "/console/calendar", label: t("nav.calendar"), icon: CalendarRange, section: "bookings" },
       { to: "/console/bookings", label: terms.bookings, icon: CalendarDays, section: "bookings", badge: pending.data.length },
+      ...(mods.boarding ? ([{ to: "/console/stays", label: t("nav.stays"), icon: BedDouble, section: "bookings" }] satisfies NavItem[]) : []),
       { to: "/console/clients", label: terms.clients, icon: Users, section: "clients" },
       { to: "/console/shelter", label: t("nav.shelter"), icon: HeartHandshake, section: "shelter", badge: newApps.data.length },
       ...(mods.vaccinations
