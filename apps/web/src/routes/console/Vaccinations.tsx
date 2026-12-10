@@ -2,6 +2,7 @@ import { collection, doc, orderBy, query, where } from "firebase/firestore";
 import {
   AlertTriangle,
   ArrowLeft,
+  Bell,
   Check,
   ChevronRight,
   Copy,
@@ -166,6 +167,9 @@ export function Vaccinations() {
         subtitle={t("vax.subtitle")}
         actions={
           <>
+            <Link to="/console/reminders" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-semibold hover:bg-subtle">
+              <Bell className="size-4" aria-hidden /> {t("reminders.title")}
+            </Link>
             <Link to="/console/medicines" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-line px-5 text-sm font-semibold hover:bg-subtle">
               <Pill className="size-4" aria-hidden /> {t("medicines.title")}
             </Link>

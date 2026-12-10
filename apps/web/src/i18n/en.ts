@@ -1,5 +1,5 @@
 import type { Dictionary } from "./hu.ts";
-import { medicinesEn, vaxEn } from "./vax.ts";
+import { medicinesEn, remindersEn, vaxEn } from "./vax.ts";
 
 const en: Dictionary = {
   common: {
@@ -651,6 +651,7 @@ const en: Dictionary = {
   notFound: { title: "Page not found", home: "Back to home" },
   vax: vaxEn,
   medicines: medicinesEn,
+  reminders: remindersEn,
 };
 
 export default en;

@@ -18,6 +18,7 @@ import {
   type TreatmentDoc,
   type VaccinationDoc,
 } from "@wt/shared";
+import { setClientReminders } from "@wt/data";
 import { useActiveBusiness } from "../../auth/BusinessProvider.tsx";
 import { StatusBadge } from "../../components/bookings.tsx";
 import { DogModal } from "../../components/DogForm.tsx";
@@ -26,7 +27,7 @@ import { db } from "../../firebase.ts";
 import { useCollection, type WithId } from "../../lib/firestore.ts";
 import { ageInYears, initials, useFmt } from "../../lib/format.ts";
 import { fieldErrors } from "../../lib/formErrors.ts";
-import { Button, EmptyState, ErrorNote, Modal, PageHeader, Spinner, TextAreaField, TextField } from "../../ui/index.tsx";
+import { Button, EmptyState, ErrorNote, Modal, PageHeader, Spinner, TextAreaField, TextField, Toggle } from "../../ui/index.tsx";
 
 type Client = WithId<ClientDoc>;
 type DogRow = WithId<DogDoc>;
@@ -156,6 +157,18 @@ function ClientDetail({ client, dogs, allDogs, onClose, onEdit, editable }: { cl
         {client.address && <p className="text-muted">{client.address}</p>}
         {client.notes && <p className="whitespace-pre-line rounded-xl bg-subtle p-3">{client.notes}</p>}
       </div>
+      {showVax &&
+        (client.email ? (
+          <Toggle
+            checked={!client.remindersOff}
+            disabled={!editable}
+            onChange={(on) => void setClientReminders(db, bizId, client.id, !on).catch((e) => console.error(e))}
+            label={t("reminders.clientToggle")}
+            hint={client.remindersOff ? t("reminders.clientOff") : t("reminders.clientOn")}
+          />
+        ) : (
+          <p className="text-xs text-muted">{t("reminders.clientNoEmail")}</p>
+        ))}
 
       <section>
         <div className="mb-2 flex items-center justify-between">

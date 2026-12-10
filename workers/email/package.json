@@ -1,0 +1,21 @@
+{
+  "name": "@wt/email-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Cloudflare Worker: daily vaccination / treatment reminder emails to dog owners (Resend), and the unsubscribe page. Holds the mail API key; the browser never does.",
+  "scripts": {
+    "dev": "npx wrangler dev --test-scheduled",
+    "deploy": "npx wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@wt/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

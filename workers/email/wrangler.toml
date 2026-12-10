@@ -1,0 +1,25 @@
+name = "wt-email"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Every day at 06:00 UTC (07:00 Budapest in winter, 08:00 in summer).
+# Each business's "today" is taken in its own time zone.
+[triggers]
+crons = ["0 6 * * *"]
+
+[vars]
+FIREBASE_PROJECT_ID = "your-firebase-project-id"
+# Sender; the domain must be verified in Resend.
+MAIL_FROM = "WalkTogether <emlekezteto@walktogether.com>"
+# The app (booking links in emails).
+APP_URL = "https://walktogether.com"
+# Public URL of this worker (unsubscribe links point here).
+WORKER_URL = "https://wt-email.your-account.workers.dev"
+# "1" = build the emails and log them, send nothing (first test runs).
+DRY_RUN = "1"
+
+# Secrets — set with `npx wrangler secret put <NAME>`, never commit them:
+#   RESEND_API_KEY            re_… (Resend → API keys, "sending access")
+#   FIREBASE_SERVICE_ACCOUNT  service account JSON (role: Cloud Datastore User)
+#   UNSUBSCRIBE_SECRET        32+ random characters (signs the unsubscribe links)

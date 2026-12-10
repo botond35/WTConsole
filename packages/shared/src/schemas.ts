@@ -198,6 +198,8 @@ export type ClientInput = z.infer<typeof clientInputSchema>;
 
 export interface ClientDoc extends ClientInput {
   source: "manual" | "booking";
+  /** The owner unsubscribed from reminder emails (link in the email, or set in the console). */
+  remindersOff?: boolean;
   /** lower-cased words of name/email/phone for prefix search */
   search: string[];
   createdAt: TimestampLike;

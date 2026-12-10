@@ -305,7 +305,8 @@ service cloud.firestore {
       // ── Clients & dogs (never public) ─────────────────────────────────────
       match /clients/{clientId} {
         allow read: if canView(biz, 'clients');
-        allow create, update: if canEdit(biz, 'clients') && isStr(incoming().name, 1, 100);
+        allow create, update: if canEdit(biz, 'clients') && isStr(incoming().name, 1, 100)
+          && incoming().get('remindersOff', false) is bool;
         allow delete: if canEditAll(biz, 'clients');
       }
 
@@ -473,6 +474,26 @@ service cloud.firestore {
           && incoming().hiddenBuiltins is list && incoming().hiddenBuiltins.size() <= 500
           && incoming().updatedAt == request.time;
         allow delete: if false;
+      }
+
+      // ── Owner reminders (packages/shared/src/reminders.ts, workers/email) ──
+      match /config/reminders {
+        allow read: if canView(biz, 'vaccinations');
+        allow create, update: if canEdit(biz, 'vaccinations')
+          && incoming().keys().hasOnly(['enabled', 'offsets', 'treatments', 'overdue', 'replyTo', 'note', 'updatedBy', 'updatedAt'])
+          && incoming().keys().hasAll(['enabled', 'offsets', 'treatments', 'overdue', 'replyTo', 'note', 'updatedBy', 'updatedAt'])
+          && incoming().enabled is bool && incoming().treatments is bool && incoming().overdue is bool
+          && incoming().offsets is list && incoming().offsets.size() >= 1 && incoming().offsets.size() <= 3
+          && incoming().offsets.hasOnly([30, 14, 7, 3, 1])
+          && (incoming().replyTo == '' || (isStr(incoming().replyTo, 3, 200) && incoming().replyTo.matches('^[^@\\s]+@[^@\\s]+[.][^@\\s]+$')))
+          && isStr(incoming().note, 0, 300)
+          && incoming().updatedBy == me() && incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+      // Written only by the email worker (service account); the console reads it.
+      match /reminderLog/{key} {
+        allow read: if canView(biz, 'vaccinations');
+        allow write: if false;
       }
 
       // ── Bookings + slot locks (no double-booking) ─────────────────────────

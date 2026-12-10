@@ -1,5 +1,5 @@
 /** Hungarian (default). en.ts must have exactly the same keys (type-checked). */
-import { medicinesHu, vaxHu } from "./vax.ts";
+import { medicinesHu, remindersHu, vaxHu } from "./vax.ts";
 
 const hu = {
   common: {
@@ -651,6 +651,7 @@ const hu = {
   notFound: { title: "Az oldal nem található", home: "Vissza a kezdőlapra" },
   vax: vaxHu,
   medicines: medicinesHu,
+  reminders: remindersHu,
 };
 
 export default hu;

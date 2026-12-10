@@ -8,7 +8,7 @@ All-in-one platform for businesses that work with dogs. See **[docs/PLAN.md](doc
 packages/shared/   @wt/shared – types, zod schemas, permissions, business types, date/money/slot/slug helpers (no Firebase dependency)
 packages/data/     @wt/data   – Firestore operations as atomic batches (onboarding, booking + slot locks, invitations, slugs, receipts)
 apps/web/          @wt/web    – the website: landing page, sign-up, setup wizard, owner console, public business pages (/<slug>)
-workers/email/     Cloudflare Worker for booking emails (Phase 1, task 13)
+workers/email/     Cloudflare Worker: daily vaccination reminder emails + unsubscribe page (see workers/email/README.md)
 tests/rules/       emulator tests for firestore.rules
 firestore.rules  storage.rules  firestore.indexes.json  firebase.json
 public/ css/ src/  legacy static app (kept for reference until the React app replaces it)
