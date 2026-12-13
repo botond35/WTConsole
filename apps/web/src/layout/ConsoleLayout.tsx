@@ -18,6 +18,7 @@ import {
   BedDouble,
   HeartHandshake,
   Pill,
+  Scissors,
   Syringe,
   Tags,
   UserRound,
@@ -100,6 +101,7 @@ export function ConsoleLayout() {
       { to: "/console/calendar", label: t("nav.calendar"), icon: CalendarRange, section: "bookings" },
       { to: "/console/bookings", label: terms.bookings, icon: CalendarDays, section: "bookings", badge: pending.data.length },
       ...(mods.boarding ? ([{ to: "/console/stays", label: t("nav.stays"), icon: BedDouble, section: "bookings" }] satisfies NavItem[]) : []),
+      ...(mods.grooming ? ([{ to: "/console/grooming", label: t("nav.grooming"), icon: Scissors, section: "dogs" }] satisfies NavItem[]) : []),
       { to: "/console/clients", label: terms.clients, icon: Users, section: "clients" },
       { to: "/console/shelter", label: t("nav.shelter"), icon: HeartHandshake, section: "shelter", badge: newApps.data.length },
       ...(mods.vaccinations
@@ -120,7 +122,7 @@ export function ConsoleLayout() {
       canView(perms, i.section) &&
       (i.section !== "invoices" || business.modules.invoices) &&
       (i.section !== "shelter" || business.modules.shelter) &&
-      (i.section !== "leave" || (leaveManager && mods.leave)),
+      (i.section !== "leave" || leaveManager),
   );
 
   const primary = items.slice(0, 4);

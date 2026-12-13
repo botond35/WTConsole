@@ -574,6 +574,48 @@ service cloud.firestore {
         allow write: if false;
       }
 
+      // ── Grooming cards (packages/shared/src/grooming.ts) ──────────────────
+      match /groomingRecords/{recId} {
+        function groomShape() {
+          let g = incoming();
+          return g.keys().hasOnly(['dogId', 'clientId', 'dogName', 'date', 'work', 'coat', 'behaviour', 'tools', 'products', 'skin', 'notes',
+                                   'before', 'after', 'nextWeeks', 'groomerUid', 'createdAt', 'updatedAt'])
+            && g.keys().hasAll(['dogId', 'clientId', 'dogName', 'date', 'work', 'coat', 'behaviour', 'tools', 'products', 'skin', 'notes',
+                                'before', 'after', 'nextWeeks', 'groomerUid', 'createdAt', 'updatedAt'])
+            && isStr(g.dogId, 1, 64) && (g.clientId == null || isStr(g.clientId, 1, 64)) && isStr(g.dogName, 1, 60)
+            && isDate(g.date)
+            && isStr(g.work, 0, 300) && isStr(g.tools, 0, 300) && isStr(g.products, 0, 300) && isStr(g.skin, 0, 500) && isStr(g.notes, 0, 1000)
+            && g.coat in ['good', 'tangled', 'matted', 'pelted', 'shedding']
+            && g.behaviour in ['calm', 'nervous', 'difficult', 'muzzle']
+            && g.before is list && g.before.size() <= 4 && g.after is list && g.after.size() <= 4
+            && (g.before.size() == 0 || g.before[0] is string) && (g.after.size() == 0 || g.after[0] is string)
+            && g.nextWeeks is int && g.nextWeeks >= 0 && g.nextWeeks <= 52
+            && g.updatedAt == request.time;
+        }
+        // Dog editors, and staff who handle bookings (they groom the dogs). Mirrors canWriteGrooming().
+        // Each permission is looked up once: perm() is costly and rules cap expressions per request.
+        function groomWriter(d, b) { return d in ['edit', 'own'] || (d != 'none' && b in ['edit', 'own']); }
+        function mayCreateGroom() {
+          let d = perm(biz, 'dogs');
+          let b = perm(biz, 'bookings');
+          return isMember(biz) && groomWriter(d, b);
+        }
+        // Full dog editors change any card; everyone else only their own. Mirrors canEditGroomingCard().
+        function mayChangeGroom() {
+          let d = perm(biz, 'dogs');
+          let b = perm(biz, 'bookings');
+          return isMember(biz) && (d == 'edit' || (groomWriter(d, b) && existing().groomerUid == me()));
+        }
+        allow read: if canView(biz, 'dogs');
+        allow create: if mayCreateGroom() && groomShape()
+          && incoming().groomerUid == me() && incoming().createdAt == request.time
+          && exists(doc('businesses/' + biz + '/dogs/' + incoming().dogId));
+        allow update: if mayChangeGroom() && groomShape()
+          && incoming().groomerUid == existing().groomerUid && incoming().createdAt == existing().createdAt
+          && incoming().dogId == existing().dogId;
+        allow delete: if mayChangeGroom();
+      }
+
       // ── Boarding: kennel stays (packages/shared/src/boarding.ts) ──────────
       match /config/boarding {
         allow read: if isMember(biz);

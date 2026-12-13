@@ -155,6 +155,35 @@ textarea {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Loading indicators appear only if loading takes a moment: no flash on fast loads. */
+@keyframes wt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.wt-delayed {
+  animation: wt-fade-in 0.2s ease-out 0.25s both;
+}
+
+/* Dialogs slide up gently when they open (a bottom sheet on phones). */
+.wt-dialog[open] {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.18s ease-out, translate 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.wt-dialog[open]::backdrop {
+  opacity: 1;
+  transition: opacity 0.2s ease-out;
+}
+@starting-style {
+  .wt-dialog[open] {
+    opacity: 0;
+    translate: 0 24px;
+  }
+  .wt-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,7 +1,7 @@
 import type { Dictionary } from "./hu.ts";
 import { medicinesEn, remindersEn, vaxEn } from "./vax.ts";
 import { adoptEn, shelterEn } from "./shelter.ts";
-import { modulesEn, staysEn, termsEn } from "./modules.ts";
+import { groomingEn, modulesEn, staysEn, termsEn } from "./modules.ts";
 
 const en: Dictionary = {
   common: {
@@ -35,6 +35,7 @@ const en: Dictionary = {
   nav: {
     vaccinations: "Vaccination book",
     stays: "Boarding",
+    grooming: "Grooming",
     shelter: "Shelter",
     medicines: "Products",
     dashboard: "Overview",
@@ -426,6 +427,8 @@ const en: Dictionary = {
     peopleCount: "{{count}} people",
     peak: "max. {{count}} at once",
     away: "Away",
+    awayDays_one: "{{count}} day off this week",
+    awayDays_other: "{{count}} days off this week",
     nobody: "Nobody is working.",
     perHour: "People working per hour",
     staffHint: "The bottom strip shows how many people work at the same time each hour — the darker, the more.",
@@ -661,6 +664,7 @@ const en: Dictionary = {
   terms: termsEn,
   modules: modulesEn,
   stays: staysEn,
+  grooming: groomingEn,
 };
 
 export default en;

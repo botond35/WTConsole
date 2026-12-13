@@ -1,4 +1,4 @@
-import { lazy, StrictMode, Suspense, type ComponentType, type ReactNode } from "react";
+import { lazy, StrictMode, Suspense, useEffect, type ComponentType, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { createBrowserRouter, RouterProvider } from "react-router";
 import "./i18n/index.ts";
@@ -12,9 +12,27 @@ import { BusinessPage } from "./routes/public/BusinessPage.tsx";
 import { Spinner } from "./ui/index.tsx";
 import type { Section } from "@wt/shared";
 
+/** Every lazy page's loader, so the console can fetch them all ahead of time. */
+const loaders: (() => Promise<unknown>)[] = [];
+
 /** Lazy-load a named export, so visitors of a business page don't download the console. */
 function load<T, K extends keyof T>(factory: () => Promise<T>, name: K) {
+  loaders.push(factory);
   return lazy(async () => ({ default: (await factory())[name] as unknown as ComponentType }));
+}
+
+/**
+ * Once someone is in the console, quietly download the other pages while the
+ * browser is idle, so switching pages never waits on the network (and keeps
+ * working when the connection drops). Each import is fetched only once.
+ */
+function PreloadPages() {
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1500));
+    const id = idle(() => loaders.forEach((l) => void l().catch(() => {})));
+    return () => (window.cancelIdleCallback ?? window.clearTimeout)(id);
+  }, []);
+  return null;
 }
 
 const SignIn = load(() => import("./routes/auth/AuthPages.tsx"), "SignIn");
@@ -36,6 +54,7 @@ const Leave = load(() => import("./routes/console/Leave.tsx"), "Leave");
 const Vaccinations = load(() => import("./routes/console/Vaccinations.tsx"), "Vaccinations");
 const VaccinationBook = load(() => import("./routes/console/Vaccinations.tsx"), "VaccinationBook");
 const Stays = load(() => import("./routes/console/Stays.tsx"), "Stays");
+const Grooming = load(() => import("./routes/console/Grooming.tsx"), "Grooming");
 const Shelter = load(() => import("./routes/console/Shelter.tsx"), "Shelter");
 const Reminders = load(() => import("./routes/console/Reminders.tsx"), "Reminders");
 const Medicines = load(() => import("./routes/console/Medicines.tsx"), "Medicines");
@@ -60,7 +79,10 @@ const router = createBrowserRouter([
     path: "/console",
     element: (
       <RequireUser>
-        <RequireBusiness>{s(<ConsoleLayout />)}</RequireBusiness>
+        <RequireBusiness>
+          <PreloadPages />
+          {s(<ConsoleLayout />)}
+        </RequireBusiness>
       </RequireUser>
     ),
     children: [
@@ -73,6 +95,7 @@ const router = createBrowserRouter([
       { path: "reminders", element: only("vaccinations", <Reminders />) },
       { path: "shelter", element: only("shelter", <Shelter />) },
       { path: "stays", element: only("bookings", <Stays />) },
+      { path: "grooming", element: only("dogs", <Grooming />) },
       { path: "vaccinations/:dogId", element: only("vaccinations", <VaccinationBook />) },
       { path: "services", element: only("services", <Services />) },
       { path: "receipts", element: only("invoices", <Receipts />) },

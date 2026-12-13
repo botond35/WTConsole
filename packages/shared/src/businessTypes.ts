@@ -34,7 +34,7 @@ export type ModuleId =
 export type Modules = Record<ModuleId, boolean>;
 
 /** Modules the owner can switch on or off in Settings (the rest are always on). */
-export const SWITCHABLE_MODULES = ["boarding", "grooming", "training", "sitting", "vaccinations", "shelter", "invoices", "leave"] as const satisfies readonly ModuleId[];
+export const SWITCHABLE_MODULES = ["boarding", "grooming", "training", "sitting", "vaccinations", "shelter", "invoices"] as const satisfies readonly ModuleId[];
 
 export type BookingMode = "slots" | "nights";
 

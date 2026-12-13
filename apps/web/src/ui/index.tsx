@@ -279,7 +279,7 @@ export function Badge({ tone = "gray", children }: { tone?: BadgeTone; children:
 export function Spinner({ label }: { label?: string }) {
   const { t } = useTranslation();
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted">
+    <div role="status" className="wt-delayed flex items-center justify-center gap-2 py-10 text-sm text-muted">
       <Loader2 className="size-5 animate-spin" aria-hidden />
       {label ?? t("common.loading")}
     </div>
@@ -331,7 +331,7 @@ export function Modal({
         if (e.target === ref.current) onClose();
       }}
       className={cx(
-        "m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-3xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm",
+        "wt-dialog m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-3xl border border-line bg-surface p-0 text-fg shadow-2xl backdrop:bg-black/45 backdrop:backdrop-blur-sm",
         "sm:m-auto sm:rounded-3xl",
         wide ? "sm:max-w-2xl" : "sm:max-w-lg",
       )}

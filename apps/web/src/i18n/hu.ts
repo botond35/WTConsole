@@ -1,7 +1,7 @@
 /** Hungarian (default). en.ts must have exactly the same keys (type-checked). */
 import { medicinesHu, remindersHu, vaxHu } from "./vax.ts";
 import { adoptHu, shelterHu } from "./shelter.ts";
-import { modulesHu, staysHu, termsHu } from "./modules.ts";
+import { groomingHu, modulesHu, staysHu, termsHu } from "./modules.ts";
 
 const hu = {
   common: {
@@ -35,6 +35,7 @@ const hu = {
   nav: {
     vaccinations: "Oltási könyv",
     stays: "Panzió",
+    grooming: "Kozmetika",
     shelter: "Menhely",
     medicines: "Készítmények",
     dashboard: "Áttekintés",
@@ -426,6 +427,8 @@ const hu = {
     peopleCount: "{{count}} fő",
     peak: "egyszerre max. {{count}} fő",
     away: "Távol",
+    awayDays_one: "{{count}} nap szabadság a héten",
+    awayDays_other: "{{count}} nap szabadság a héten",
     nobody: "Senki sem dolgozik.",
     perHour: "Óránként hány fő dolgozik",
     staffHint: "Az alsó sáv óránként mutatja, hányan dolgoznak egyszerre – minél sötétebb, annál többen.",
@@ -661,6 +664,7 @@ const hu = {
   terms: termsHu,
   modules: modulesHu,
   stays: staysHu,
+  grooming: groomingHu,
 };
 
 export default hu;

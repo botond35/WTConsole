@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { collection, doc, query, where } from "firebase/firestore";
 import { DEFAULT_LEAVE_POLICY, datesInRange, paths, weekdayOf, type LeavePolicyDoc, type LeaveRequestDoc, type MemberDoc } from "@wt/shared";
 import { useActiveBusiness } from "../auth/BusinessProvider.tsx";
@@ -24,7 +25,9 @@ export function useLeaveRequests(onlyUid?: string) {
       ? query(collection(db, paths.leaveRequests(bizId)), where("staffUid", "==", who))
       : query(collection(db, paths.leaveRequests(bizId)));
   const r = useCollection<LeaveRequestDoc>(q, `leave:${bizId}:${who ?? "all"}`);
-  return { ...r, data: [...r.data].sort((a, b) => a.startDate.localeCompare(b.startDate)) };
+  // Stable between renders, so callers can memoize on it.
+  const data = useMemo(() => [...r.data].sort((a, b) => a.startDate.localeCompare(b.startDate)), [r.data]);
+  return { ...r, data };
 }
 
 /** Approved leave covering a given date. */

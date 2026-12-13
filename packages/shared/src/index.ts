@@ -12,3 +12,4 @@ export * from "./reminders.ts";
 export * from "./shelter.ts";
 export * from "./billing.ts";
 export * from "./boarding.ts";
+export * from "./grooming.ts";

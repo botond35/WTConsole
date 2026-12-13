@@ -5,7 +5,7 @@
  * access see only bookings assigned to them.
  */
 import { collection, orderBy, query, Timestamp, where, type QueryConstraint } from "firebase/firestore";
-import { ChevronLeft, ChevronRight, Clock, Plus, Tags, Timer } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Palmtree, Plus, Tags, Timer } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -66,6 +66,9 @@ export function Calendar() {
   const [creating, setCreating] = useState<string | null>(null);
   const [view, setView] = useState<"bookings" | "staff">("bookings");
   const leave = useLeaveRequests();
+  // Approved leave per day of the shown week, worked out once per week rather than per member and lane.
+  const awayByDay = useMemo(() => new Map(days.map((d) => [d, awayOn(leave.data, d)])), [days, leave.data]);
+  const isAway = (staffUid: string, d: string) => (awayByDay.get(d) ?? []).some((r) => r.staffUid === staffUid);
 
   useEffect(() => setMonth(sel.slice(0, 7)), [sel]);
 
@@ -173,6 +176,12 @@ export function Calendar() {
             <ul className="mt-3.5">
               {members.data.map((m) => {
                 const weekly = WEEKDAYS.reduce((n, d) => n + (m.schedule?.[d] ?? []).reduce((a, r) => a + hhmmToMinutes(r.end) - hhmmToMinutes(r.start), 0), 0);
+                // This week's hours: days on approved leave are not worked.
+                // Only days they'd normally work count as days off.
+                const offDays = days.filter((d) => isAway(m.id, d) && (m.schedule?.[weekdayOf(d)]?.length ?? 0) > 0);
+                const thisWeek = days
+                  .filter((d) => !offDays.includes(d))
+                  .reduce((n, d) => n + (m.schedule?.[weekdayOf(d)] ?? []).reduce((a, r) => a + hhmmToMinutes(r.end) - hhmmToMinutes(r.start), 0), 0);
                 return (
                   <li key={m.id} className="flex items-center gap-2.5 py-2 text-[0.92rem]">
                     <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
@@ -191,7 +200,25 @@ export function Calendar() {
                       />
                       <span className="truncate">{m.displayName}</span>
                     </label>
-                    <span className="shrink-0 text-[0.82rem] text-muted">{weekly ? `${hm(weekly)}/${t("calendar.weekShort")}` : t("team.noSchedule")}</span>
+                    <span className="shrink-0 text-right text-[0.82rem] text-muted">
+                      {weekly ? (
+                        offDays.length ? (
+                          <>
+                            <s className="opacity-60">{hm(weekly)}</s> {hm(thisWeek)}/{t("calendar.weekShort")}
+                          </>
+                        ) : (
+                          `${hm(weekly)}/${t("calendar.weekShort")}`
+                        )
+                      ) : (
+                        t("team.noSchedule")
+                      )}
+                      {offDays.length > 0 && (
+                        <span className="flex items-center justify-end gap-1 text-xs text-amber-700 dark:text-amber-400">
+                          <Palmtree className="size-3.5" aria-hidden />
+                          {t("calendar.awayDays", { count: offDays.length })}
+                        </span>
+                      )}
+                    </span>
                   </li>
                 );
               })}
@@ -259,6 +286,7 @@ export function Calendar() {
                       >
                         {Number(d.slice(8))}
                       </b>
+                      <AwayChips away={awayByDay.get(d) ?? []} members={members.data} />
                     </button>
                   ))}
                 </div>
@@ -278,7 +306,7 @@ export function Calendar() {
                       height={bodyH}
                       y={y}
                       bookings={inWeek.filter((b) => b.date === d)}
-                      shifts={members.data.filter((m) => shownShifts.has(m.id))}
+                      shifts={members.data.filter((m) => shownShifts.has(m.id) && !isAway(m.id, d))}
                       colorOf={colorOf}
                       nowMin={d === today ? nowMin : null}
                       onOpen={setOpen}
@@ -301,6 +329,30 @@ export function Calendar() {
       )}
       {creating && <NewBookingModal open onClose={() => setCreating(null)} services={services.data} initialDate={creating} />}
     </>
+  );
+}
+
+/** Approved leave on one day, under the date in the week header. */
+function AwayChips({ away, members }: { away: LeaveRequest[]; members: WithId<MemberDoc>[] }) {
+  const { t } = useTranslation();
+  if (!away.length) return null;
+  return (
+    <span className="mt-1.5 flex flex-col items-center gap-0.5">
+      {away.map((r) => {
+        const color = members.find((m) => m.id === r.staffUid)?.color ?? "#d97706";
+        return (
+          <span
+            key={r.id}
+            title={`${r.staffName} · ${t(`leave.types.${r.type}`)}`}
+            className="flex max-w-full items-center gap-1 truncate rounded-full px-2 py-px text-[0.7rem] font-semibold"
+            style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}
+          >
+            <Palmtree className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">{r.staffName.split(" ")[0]}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
