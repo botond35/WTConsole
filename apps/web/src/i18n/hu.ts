@@ -56,7 +56,7 @@ const hu = {
     profile: "Profilom",
   },
   theme: { label: "Megjelenés", system: "Rendszer", light: "Világos", dark: "Sötét" },
-  language: { label: "Nyelv", hu: "Magyar", en: "English" },
+  language: { label: "Nyelv", hu: "Magyar", en: "English", system: "Automatikus" },
   landing: {
     navLabel: "Fő menü",
     navHome: "Kezdőlap",

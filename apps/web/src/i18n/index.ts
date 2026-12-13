@@ -1,21 +1,43 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import type { AppLocale } from "@wt/shared";
+import { LOCALES, type AppLocale } from "@wt/shared";
 import en from "./en.ts";
 import hu from "./hu.ts";
 
 const STORAGE_KEY = "wt.lang";
 
-function initialLanguage(): AppLocale {
+/** "system" follows the computer's language settings; hu / en is the user's own pick. */
+export type LanguagePref = AppLocale | "system";
+
+/**
+ * The first language in the computer's / browser's preferred list that we
+ * speak (navigator.languages is that list, in order). Anything else gets
+ * English, the language most people can read.
+ */
+export function systemLanguage(): AppLocale {
+  const wanted = navigator.languages?.length ? navigator.languages : [navigator.language];
+  for (const tag of wanted) {
+    const base = tag?.toLowerCase().split("-")[0] ?? "";
+    if ((LOCALES as readonly string[]).includes(base)) return base as AppLocale;
+  }
+  return "en";
+}
+
+export function languagePref(): LanguagePref {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved === "hu" || saved === "en") return saved;
-  // Hungarian by default; English only if the browser clearly prefers it.
-  return navigator.language?.toLowerCase().startsWith("en") ? "en" : "hu";
+  return saved === "hu" || saved === "en" ? saved : "system";
+}
+
+const resolve = (pref: LanguagePref): AppLocale => (pref === "system" ? systemLanguage() : pref);
+
+function apply(lang: AppLocale) {
+  document.documentElement.lang = lang;
+  if (i18n.language !== lang) void i18n.changeLanguage(lang);
 }
 
 void i18n.use(initReactI18next).init({
   resources: { hu: { translation: hu }, en: { translation: en } },
-  lng: initialLanguage(),
+  lng: resolve(languagePref()),
   fallbackLng: "hu",
   interpolation: { escapeValue: false }, // React escapes already
   returnNull: false,
@@ -23,10 +45,15 @@ void i18n.use(initReactI18next).init({
 
 document.documentElement.lang = i18n.language;
 
-export function setLanguage(lang: AppLocale) {
-  localStorage.setItem(STORAGE_KEY, lang);
-  document.documentElement.lang = lang;
-  void i18n.changeLanguage(lang);
+// Changing the language in the computer's settings takes effect right away, unless the user picked one here.
+window.addEventListener("languagechange", () => {
+  if (languagePref() === "system") apply(systemLanguage());
+});
+
+export function setLanguage(pref: LanguagePref) {
+  if (pref === "system") localStorage.removeItem(STORAGE_KEY);
+  else localStorage.setItem(STORAGE_KEY, pref);
+  apply(resolve(pref));
 }
 
 export function currentLanguage(): AppLocale {

@@ -56,7 +56,7 @@ const en: Dictionary = {
     profile: "My profile",
   },
   theme: { label: "Appearance", system: "System", light: "Light", dark: "Dark" },
-  language: { label: "Language", hu: "Magyar", en: "English" },
+  language: { label: "Language", hu: "Magyar", en: "English", system: "Automatic" },
   landing: {
     navLabel: "Main navigation",
     navHome: "Home",
